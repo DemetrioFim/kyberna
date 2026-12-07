@@ -3,6 +3,7 @@ from __future__ import annotations
 import pandas as pd
 
 from src.ui.components.apriori_charts import (
+    apriori_combos_bar_chart,
     apriori_rules_scatter,
     white_space_heatmap_v2,
 )
@@ -164,9 +165,17 @@ def test_white_space_heatmap_v2_and_apriori_scatter_light_dark() -> None:
         assert fig_sc.data[0].type == "scatter"
         assert list(fig_sc.data[0].x) == [2.1]
 
+        fig_bar = apriori_combos_bar_chart(rules_df, rule_level="sku", theme_mode=mode)
+        assert len(fig_bar.data) == 1
+        assert fig_bar.data[0].type == "bar"
+        assert fig_bar.data[0].orientation == "h"
+        assert fig_bar.layout.height == 275
+        assert fig_bar.layout.title.text is None
+
     # DataFrames vazios não lançam erro
     assert len(white_space_heatmap_v2(pd.DataFrame()).data) == 0
     assert len(apriori_rules_scatter(pd.DataFrame()).data) == 0
+    assert len(apriori_combos_bar_chart(pd.DataFrame()).data) == 0
 
 
 def test_waterfall_short_x_map_covers_all_steps() -> None:

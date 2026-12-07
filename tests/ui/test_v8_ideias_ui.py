@@ -61,19 +61,25 @@ def test_pvm_bridge_toggle_in_justice_dre() -> None:
 
 
 def test_fortaleza_xray_prompt_and_components() -> None:
-    """Valida tabela selecionavel na Aba 2 de Fortaleza e renderizacao de Raio-X + Churn Silencioso."""
+    """Valida tabela selecionavel na Aba 2 de Fortaleza, alternador Churn Silencioso e Raio-X 360."""
     page_path = get_project_root() / "src" / "ui" / "pages" / "4_simulator.py"
     at = AppTest.from_file(str(page_path), default_timeout=30)
     at.run()
     assert not at.exception
+    assert len(at.expander) == 0
     all_captions = " ".join(c.value for c in at.caption)
     assert "Raio-X 360°" in all_captions
+
+    risk_radio = next(r for r in at.radio if r.key == "fortaleza_risk_table_view")
+    risk_radio.set_value("silent").run()
+    assert not at.exception
+    assert len(at.expander) == 0
 
     def _run_xray_and_silent() -> None:
         import pandas as _pd
 
         from src.ui.components.customer_xray import render_customer_xray_card
-        from src.ui.components.tables import render_silent_churn_expander
+        from src.ui.components.tables import render_silent_churn_table
 
         row = _pd.Series(
             {
@@ -116,22 +122,26 @@ def test_fortaleza_xray_prompt_and_components() -> None:
                 }
             ]
         )
-        render_silent_churn_expander(sc_df, "Lojista")
+        render_silent_churn_table(sc_df, "Lojista")
 
     at_comp = AppTest.from_function(_run_xray_and_silent, default_timeout=15)
     at_comp.run()
     assert not at_comp.exception
+    assert len(at_comp.expander) == 0
     md_text = " ".join(m.value for m in at_comp.markdown)
     assert "Raio-X 360°" in md_text
     assert "Brinquedos Alpha" in md_text
     assert "Jogos Educativos" in md_text
 
 
-def test_prudence_unlock_cash_combos_expander_renders() -> None:
-    """Valida renderizacao do expander de Combos Destrava-Caixa em 1. Prudencia Aba 2."""
+def test_prudence_unlock_cash_combos_inline_toggle_renders() -> None:
+    """Valida alternador inline de Combos Destrava-Caixa em 1. Prudencia Aba 2 sem expander."""
     page_path = get_project_root() / "src" / "ui" / "pages" / "1_executive.py"
     at = AppTest.from_file(str(page_path), default_timeout=30)
     at.run()
     assert not at.exception
-    exp_labels = " ".join(str(e.label) for e in at.expander)
-    assert "Combos Destrava-Caixa" in exp_labels
+    assert len(at.expander) == 0
+    locked_radio = next(r for r in at.radio if r.key == "prudence_locked_table_view")
+    locked_radio.set_value("combos").run()
+    assert not at.exception
+    assert len(at.expander) == 0

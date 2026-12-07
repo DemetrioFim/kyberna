@@ -123,11 +123,6 @@ def _render_tab_inventory(
             "Distribuição do faturamento 30d exposto abaixo do ROP entre Curva A e B/C",
             help_text="Conecta diretamente o risco de desabastecimento à fila de reposição abaixo.",
         )
-        st.caption(
-            f"Exposição (<ROP): **{format_brl(inv_dto.kpis.protected_revenue_brl)}** em "
-            f"**{format_int(inv_dto.kpis.stockout_risk_skus_count)} SKUs** · "
-            f"Curva A: **{format_int(inv_dto.kpis.stockout_curve_a_skus_count)} SKUs**"
-        )
         st.plotly_chart(
             stockout_by_family_chart(inv_dto.family_supply_df, theme_mode=theme_mode),
             use_container_width=True,

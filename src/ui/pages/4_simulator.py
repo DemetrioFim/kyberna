@@ -7,24 +7,21 @@ from src.services.dto import CommercialPageDTO, TemperancePageDTO
 from src.ui.cache import cached_commercial_dashboard, cached_temperance_dashboard
 from src.ui.components.apriori_charts import (
     RFM_SEGMENT_ORDER,
-    apriori_rules_scatter,
+    apriori_combos_bar_chart,
     white_space_heatmap_v2,
 )
 from src.ui.components.charts import quadrant_scatter
 from src.ui.components.commercial_charts import (
     cycle_delay_scatter,
-    cycle_health_funnel_chart,
     rfm_treemap,
 )
 from src.ui.components.commercial_sections import (
     render_commercial_cross_sell_kpis,
     render_commercial_reps_kpis,
-    render_top_apriori_rules_table,
 )
-from src.ui.components.customer_xray import render_customer_xray_card
+from src.ui.components.customer_xray import render_risk_action_section
 from src.ui.components.export_bar import render_commercial_export_bar
 from src.ui.components.justice_sections import (
-    render_critical_customers_table,
     render_justice_kpi_cards,
     render_sales_reps_table,
     render_white_space_deals_table,
@@ -34,7 +31,6 @@ from src.ui.components.prescription import (
     render_prescription_box,
     section_header,
 )
-from src.ui.components.tables import render_risk_expanders
 from src.ui.components.temperance_sections import render_violations_rep_chart
 from src.ui.formatting import format_brl
 from src.ui.state import AppState, get_app_state
@@ -58,7 +54,7 @@ def _pluralize_rep_label(rep_label: str) -> str:
 
 def _format_apriori_level(level: str) -> str:
     """Formata rótulo legível do alternador de granularidade Apriori."""
-    return "Regras por Produto (SKU)" if level == "sku" else "Regras por Família (Linha)"
+    return "Por Produto (SKU)" if level == "sku" else "Por Família"
 
 
 def _render_tab_cross_sell(
@@ -87,26 +83,29 @@ def _render_tab_cross_sell(
             theme=None,
         )
     with col_r:
-        section_header(
-            "Regras de Associação Apriori (Suporte x Confiança x Lift)",
-            "Associações reais descobertas nas cestas de compra",
-            help_text=(
-                "<b>Suporte (%):</b> frequência conjunta nas cestas.<br>"
-                "<b>Confiança (%):</b> prob. P(Ofertar B | Já compra A).<br>"
-                "<b>Lift (x):</b> alavancagem acima do acaso (Lift > 1,0x = sinergia real)."
-            ),
-        )
-        apriori_level = st.radio(
-            "Granularidade Apriori",
-            options=["sku", "family"],
-            index=0,
-            format_func=_format_apriori_level,
-            key="ws_apriori_level",
-            horizontal=True,
-            label_visibility="collapsed",
-        )
+        c_hdr, c_rad = st.columns([1.55, 1.0], vertical_alignment="center")
+        with c_hdr:
+            section_header(
+                "Top Combos de Cross-Sell (Apriori)",
+                "Combinações reais com maior sinergia (Lift) e probabilidade de compra conjunta",
+                help_text=(
+                    "<b>Sinergia (Lift):</b> quantas vezes mais provável é a venda conjunta vs. acaso "
+                    "(acima de 1,0x = sinergia real).<br>"
+                    "<b>Probabilidade (Confiança):</b> % de clientes que levam B quando já compram A."
+                ),
+            )
+        with c_rad:
+            apriori_level = st.radio(
+                "Granularidade Apriori",
+                options=["sku", "family"],
+                index=0,
+                format_func=_format_apriori_level,
+                key="ws_apriori_level",
+                horizontal=True,
+                label_visibility="collapsed",
+            )
         st.plotly_chart(
-            apriori_rules_scatter(
+            apriori_combos_bar_chart(
                 comm_dto.apriori_rules_df,
                 rule_level=str(apriori_level),
                 theme_mode=theme_mode,
@@ -114,7 +113,6 @@ def _render_tab_cross_sell(
             use_container_width=True,
             theme=None,
         )
-        st.caption("Suporte = freq. conjunta · Confiança = prob. P(B|A) · Lift > 1,0x = sinergia real.")
 
     deals_df = comm_dto.top_white_space_deals_df
     present_rfm = (
@@ -159,10 +157,9 @@ def _render_tab_cross_sell(
 
     with col_br:
         section_header(
-            "Top 5 Regras Apriori & Plano de Expansão",
-            "Combos líderes e exportação da carteira filtrada",
+            "Diretriz & Plano de Expansão Comercial",
+            "Síntese do recorte filtrado e exportação pronta para os RCAs",
         )
-        render_top_apriori_rules_table(comm_dto.apriori_rules_df, rule_level=str(apriori_level))
         filt_rev = (
             float(filtered_deals["potential_revenue_brl"].sum())
             if not filtered_deals.empty and "potential_revenue_brl" in filtered_deals.columns
@@ -234,31 +231,12 @@ def _render_tab_risk_opportunities(
             theme=None,
         )
 
-    col_bl, col_br = st.columns([1.35, 1.0])
-    with col_bl:
-        section_header(
-            f"{labels.customer_plural} com Maior Risco de Perda & Oportunidade",
-            "Lista priorizada por receita em risco e mix complementar com WhatsApp direto",
-        )
-        selected_cust = render_critical_customers_table(comm_dto, labels.customer)
-        if selected_cust is not None:
-            render_customer_xray_card(selected_cust, comm_dto.top_white_space_deals_df, labels.customer)
-        else:
-            st.caption("Clique em uma linha da tabela acima para abrir a Ficha Raio-X 360° da conta.")
-        render_risk_expanders(comm_dto.vampires_df, comm_dto.silent_churn_df, labels.customer)
-    with col_br:
-        section_header(
-            "Funil de Saúde do Ciclo de Recompra",
-            "Proporção de clientes saudáveis, em janela pré-churn e adormecidos",
-        )
-        if not comm_dto.cycle_funnel_df.empty:
-            st.plotly_chart(
-                cycle_health_funnel_chart(comm_dto.cycle_funnel_df, theme_mode=theme_mode),
-                use_container_width=True,
-                theme=None,
-            )
-        else:
-            st.info("Sem dados de funil no filtro atual.")
+    render_risk_action_section(
+        comm_dto,
+        customer_label=labels.customer,
+        customer_plural=labels.customer_plural,
+        theme_mode=theme_mode,
+    )
 
 
 def _render_tab_sales_reps(

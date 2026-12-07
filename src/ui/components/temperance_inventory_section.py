@@ -40,130 +40,144 @@ def _fmt_boxes(x: object) -> str:
     return f"{float(str(x)):.1f}"
 
 
-def render_unlock_cash_combos_expander(unlock_combos_df: pd.DataFrame) -> None:
-    """Renderiza o expander de Combos Destrava-Caixa pareando SKU >120d com âncora AX/AY."""
+def render_unlock_cash_combos_table(
+    unlock_combos_df: pd.DataFrame,
+    *,
+    height: int = 185,
+) -> None:
+    """Renderiza tabela direta de Combos Destrava-Caixa pareando SKU >120d com âncora AX/AY."""
     if unlock_combos_df.empty:
+        st.info("Nenhum combo destrava-caixa disponível para o recorte atual.")
         return
-    with st.expander(
-        f"Combos Destrava-Caixa Sugeridos (SKU Campeão AX + >120d · {len(unlock_combos_df)} pares)",
-        expanded=False,
-    ):
-        cols = [
-            c
-            for c in (
-                "product_name",
-                "family",
-                "coverage_days",
-                "locked_capital_brl",
-                "anchor_product_name",
-                "anchor_cell",
-                "combo_ratio",
-                "combo_suggestion",
-            )
-            if c in unlock_combos_df.columns
-        ]
-        view = (
-            unlock_combos_df[cols]
-            .head(15)
-            .rename(
-                columns={
-                    "product_name": "SKU Travado (>120d)",
-                    "family": "Família",
-                    "coverage_days": "Cobertura",
-                    "locked_capital_brl": "Capital Travado",
-                    "anchor_product_name": "SKU Âncora",
-                    "anchor_cell": "Célula",
-                    "combo_ratio": "Proporção",
-                    "combo_suggestion": "Ação de Combo Sugerida",
-                }
-            )
+    cols = [
+        c
+        for c in (
+            "product_name",
+            "family",
+            "coverage_days",
+            "locked_capital_brl",
+            "anchor_product_name",
+            "anchor_cell",
+            "combo_ratio",
+            "combo_suggestion",
         )
-        fmt_map: dict[Any, str | Callable[[object], str] | None] = {
-            k: fn
-            for k, fn in (
-                ("Cobertura", _fmt_days),
-                ("Capital Travado", _fmt_brl),
-            )
-            if k in view.columns
-        }
-        st.dataframe(
-            view.style.format(fmt_map),
-            use_container_width=True,
-            hide_index=True,
-            height=175,
-            column_config={
-                "SKU Travado (>120d)": st.column_config.TextColumn("SKU >120d", width="medium"),
-                "Célula": st.column_config.TextColumn("Cél.", width="small"),
-                "Proporção": st.column_config.TextColumn("Prop.", width="small"),
-                "Ação de Combo Sugerida": st.column_config.TextColumn("Combo Sugerido", width="large"),
-            },
+        if c in unlock_combos_df.columns
+    ]
+    view = (
+        unlock_combos_df[cols]
+        .head(15)
+        .rename(
+            columns={
+                "product_name": "SKU Travado (>120d)",
+                "family": "Família",
+                "coverage_days": "Cobertura",
+                "locked_capital_brl": "Capital Travado",
+                "anchor_product_name": "SKU Âncora",
+                "anchor_cell": "Célula",
+                "combo_ratio": "Proporção",
+                "combo_suggestion": "Ação de Combo Sugerida",
+            }
         )
+    )
+    fmt_map: dict[Any, str | Callable[[object], str] | None] = {
+        k: fn
+        for k, fn in (
+            ("Cobertura", _fmt_days),
+            ("Capital Travado", _fmt_brl),
+        )
+        if k in view.columns
+    }
+    st.dataframe(
+        view.style.format(fmt_map),
+        use_container_width=True,
+        hide_index=True,
+        height=height,
+        column_config={
+            "SKU Travado (>120d)": st.column_config.TextColumn("SKU >120d", width="medium"),
+            "Célula": st.column_config.TextColumn("Cél.", width="small"),
+            "Proporção": st.column_config.TextColumn("Prop.", width="small"),
+            "Ação de Combo Sugerida": st.column_config.TextColumn("Combo Sugerido", width="large"),
+        },
+    )
 
 
 def render_locked_inventory_table(
     dto: TemperancePageDTO,
     inv_dto: InventoryPageDTO | None = None,
 ) -> None:
-    """Renderiza a tabela de SKUs com capital imobilizado e Combos Destrava-Caixa."""
-    st.markdown(
-        '<div style="font-size:0.82rem; color:var(--kyb-text-muted); margin-bottom:0.25rem;">'
-        f"Imobilização: <strong>{format_brl(dto.kpis.locked_capital_brl)}</strong> em "
-        f"{dto.kpis.locked_skus_count} SKUs · Liquidação de 25% libera "
-        f"<strong>{format_brl(dto.kpis.locked_capital_brl * 0.25)}</strong> no caixa."
-        "</div>",
-        unsafe_allow_html=True,
+    """Renderiza SKUs imobilizados (>120d) com alternador inline para Combos Destrava-Caixa."""
+    has_combos = inv_dto is not None and not inv_dto.unlock_combos_df.empty
+    view_mode = "skus"
+    if has_combos and inv_dto is not None:
+        skus_cnt = len(dto.locked_inventory_df)
+        combos_cnt = len(inv_dto.unlock_combos_df)
+        view_mode = str(
+            st.radio(
+                "Visão de Imobilizados",
+                options=["skus", "combos"],
+                format_func=lambda m: (
+                    f"SKUs >120d ({skus_cnt})" if m == "skus" else f"Combos Destrava-Caixa ({combos_cnt})"
+                ),
+                horizontal=True,
+                label_visibility="collapsed",
+                key="prudence_locked_table_view",
+            )
+        )
+
+    if view_mode == "combos" and inv_dto is not None:
+        render_unlock_cash_combos_table(inv_dto.unlock_combos_df, height=185)
+        return
+
+    if dto.locked_inventory_df.empty:
+        st.info("Nenhum SKU com cobertura acima de 120 dias no recorte atual.")
+        return
+
+    val_col = (
+        "locked_capital_brl" if "locked_capital_brl" in dto.locked_inventory_df.columns else "stock_value_brl"
     )
-    if not dto.locked_inventory_df.empty:
-        val_col = (
-            "locked_capital_brl"
-            if "locked_capital_brl" in dto.locked_inventory_df.columns
-            else "stock_value_brl"
-        )
-        val_label = "Excesso (R$)" if val_col == "locked_capital_brl" else "Valor (R$)"
-        cols_locked = [
-            "product_name",
-            "family",
-            "stock_units",
-            "stock_boxes",
-            val_col,
-            "coverage_days",
-            "cell",
-            "action_prescription",
-        ]
-        df_l_show = dto.locked_inventory_df[cols_locked].copy()
-        df_l_show.columns = [
-            "Produto",
-            "Família",
-            "Unidades",
-            "Cx Master",
-            val_label,
-            "Cobertura",
-            "Célula",
-            "Prescrição",
-        ]
-        st.dataframe(
-            df_l_show.head(15).style.format(
-                {
-                    "Unidades": _fmt_int,
-                    "Cx Master": _fmt_boxes,
-                    val_label: _fmt_brl,
-                    "Cobertura": _fmt_days,
-                }
-            ),
-            use_container_width=True,
-            hide_index=True,
-            height=185,
-            column_config={
-                "Produto": st.column_config.TextColumn("Produto", width="medium"),
-                "Unidades": st.column_config.TextColumn("Unid.", width="small"),
-                "Cx Master": st.column_config.TextColumn("Cx", width="small"),
-                val_label: st.column_config.TextColumn(val_label, width="small"),
-                "Cobertura": st.column_config.TextColumn("Cob.", width="small"),
-                "Célula": st.column_config.TextColumn("Cél.", width="small"),
-            },
-        )
-    if inv_dto is not None and not inv_dto.unlock_combos_df.empty:
-        render_unlock_cash_combos_expander(inv_dto.unlock_combos_df)
+    val_label = "Excesso (R$)" if val_col == "locked_capital_brl" else "Valor (R$)"
+    cols_locked = [
+        "product_name",
+        "family",
+        "stock_units",
+        "stock_boxes",
+        val_col,
+        "coverage_days",
+        "cell",
+        "action_prescription",
+    ]
+    df_l_show = dto.locked_inventory_df[cols_locked].copy()
+    df_l_show.columns = [
+        "Produto",
+        "Família",
+        "Unidades",
+        "Cx Master",
+        val_label,
+        "Cobertura",
+        "Célula",
+        "Prescrição",
+    ]
+    st.dataframe(
+        df_l_show.head(15).style.format(
+            {
+                "Unidades": _fmt_int,
+                "Cx Master": _fmt_boxes,
+                val_label: _fmt_brl,
+                "Cobertura": _fmt_days,
+            }
+        ),
+        use_container_width=True,
+        hide_index=True,
+        height=185,
+        column_config={
+            "Produto": st.column_config.TextColumn("Produto", width="medium"),
+            "Unidades": st.column_config.TextColumn("Unid.", width="small"),
+            "Cx Master": st.column_config.TextColumn("Cx", width="small"),
+            val_label: st.column_config.TextColumn(val_label, width="small"),
+            "Cobertura": st.column_config.TextColumn("Cob.", width="small"),
+            "Célula": st.column_config.TextColumn("Cél.", width="small"),
+        },
+    )
 
 
 def render_stockout_risk_table(
@@ -172,13 +186,6 @@ def render_stockout_risk_table(
 ) -> None:
     """Renderiza a tabela de semáforo de ruptura com SS/ROP/ordens em caixas master."""
     if inv_dto is not None and not inv_dto.stockout_df.empty:
-        total_boxes = inv_dto.kpis.suggested_order_boxes_total
-        prot_rev = format_brl(inv_dto.kpis.protected_revenue_brl)
-        count_skus = inv_dto.kpis.stockout_risk_skus_count
-        st.caption(
-            f"Reposição: {count_skus} SKUs abaixo do ROP · Receita protegida: {prot_rev} · "
-            f"Ordem sugerida: {format_int(total_boxes)} cx master"
-        )
         cols_pos = [
             "product_name",
             "family",
@@ -318,9 +325,5 @@ def render_locked_capital_treemap_tab(
     theme_mode: str = "light",
 ) -> None:
     """Renderiza o Treemap de capital travado (>120d) reconciliado com o KPI de excesso."""
-    st.caption(
-        f"Capital Travado Excedente (>120d): **{format_brl(inv_dto.kpis.locked_capital_brl)}** "
-        f"distribuído em **{inv_dto.kpis.locked_skus_count} SKUs**."
-    )
     fig = locked_capital_treemap(inv_dto.treemap_df, theme_mode=theme_mode)
     st.plotly_chart(fig, use_container_width=True, theme=None)

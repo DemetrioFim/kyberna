@@ -30,18 +30,19 @@ def test_fortitude_page_full_render() -> None:
     assert "% Base com Oferta Alto Lift (>1,2x)" in all_markdown
     assert "Cobertura de Oportunidades" not in all_markdown
     assert "Mapa de Oportunidades: Família x Segmento RFM" in all_markdown
-    assert "Regras de Associação Apriori (Suporte x Confiança x Lift)" in all_markdown
+    assert "Top Combos de Cross-Sell (Apriori)" in all_markdown
     assert any(r.key == "ws_apriori_level" for r in at.radio)
     rfm_sb = next(sb for sb in at.selectbox if sb.key == "ws_filter_rfm")
     fam_sb = next(sb for sb in at.selectbox if sb.key == "ws_filter_family")
     assert rfm_sb.value == "Todos"
     assert fam_sb.value == "Todas"
 
-    # Aba 2: Risco / Churn & Oportunidades (conciliação exata Vampiros 4 == 4)
+    # Aba 2: Risco / Churn & Oportunidades (zero expanders, alternador inline Ciclo vs. Churn Silencioso)
     assert "em Risco" in all_markdown
     assert "Receita Anual em Risco" in all_markdown
     assert "Clientes Vampiros (<15% MC)" in all_markdown
-    assert any("Clientes Vampiros (<15% MC · 4 contas)" in exp.label for exp in at.expander)
+    assert len(at.expander) == 0
+    assert any(r.key == "fortaleza_risk_table_view" for r in at.radio)
     assert "Positivação de Carteira" in all_markdown
 
     # Aba 3: Equipe Comercial (RCAs) com padronização MC %
@@ -51,7 +52,7 @@ def test_fortitude_page_full_render() -> None:
     assert "Top RCAs por Desconto Fora do Teto" in all_markdown
 
     # Tabelas e botões de exportação comercial (.xlsx e .csv)
-    assert len(at.dataframe) >= 4
+    assert len(at.dataframe) >= 3
     assert len(at.get("download_button")) >= 2
     assert len(at.get("plotly_chart")) >= 6
 

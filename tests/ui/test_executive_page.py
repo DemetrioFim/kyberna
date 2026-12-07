@@ -38,10 +38,11 @@ def test_executive_page_full_render() -> None:
     assert "Necessidade de Compra" in all_markdown
     assert "SKUs com Pico Sazonal" in all_markdown
 
-    # Fragmento de Forecast 30d + Treemap reconciliado
+    # Fragmento de Forecast 30d + alternador inline de Combos Destrava-Caixa (zero expanders)
     all_captions = " ".join(c.value for c in at.caption)
-    assert "Capital Travado Excedente (>120d)" in all_captions
     assert "Modelo:" in all_captions
+    assert len(at.expander) == 0
+    assert any(r.key == "prudence_locked_table_view" for r in at.radio)
 
     sku_selectors = [sb for sb in at.selectbox if sb.key == "temperance_forecast_sku"]
     assert len(sku_selectors) == 1

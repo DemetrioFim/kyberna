@@ -11,6 +11,7 @@ from src.ui.theme import get_theme_tokens
 
 __all__ = [
     "RFM_SEGMENT_ORDER",
+    "apriori_combos_bar_chart",
     "apriori_rules_scatter",
     "white_space_heatmap_v2",
 ]
@@ -300,5 +301,83 @@ def apriori_rules_scatter(
         yaxis={"title": "Confiança (%) — Prob. P(B|A)", "automargin": True},
         height=255,
         margin={"l": 12, "r": 12, "t": 14, "b": 24},
+    )
+    return fig
+
+
+def apriori_combos_bar_chart(
+    rules_df: pd.DataFrame,
+    *,
+    rule_level: str = "sku",
+    theme_mode: str = "light",
+) -> go.Figure:
+    """Ranking horizontal executivo dos Top 8 combos Apriori (Lift + Probabilidade)."""
+    if rules_df.empty or "rule_level" not in rules_df.columns:
+        return _empty_apriori_fig(
+            "Nenhum combo Apriori disponível para o filtro.",
+            theme_mode=theme_mode,
+            height=275,
+        )
+
+    sub = rules_df[rules_df["rule_level"] == rule_level].copy()
+    if sub.empty:
+        sub = rules_df.copy()
+
+    tokens = get_theme_tokens(theme_mode)
+    template_name = "kyberna_dark" if theme_mode == "dark" else "kyberna_light"
+
+    top = sub.sort_values(by=["lift", "confidence_pct"], ascending=False).head(8).iloc[::-1]
+    ants = top["antecedent_name"].astype(str).tolist()
+    cons = top["consequent_name"].astype(str).tolist()
+    lifts = [float(v) for v in top["lift"].tolist()]
+    confs = [float(v) for v in top["confidence_pct"].tolist()]
+    sups = [float(v) for v in top["support_pct"].tolist()]
+    baskets = [int(v) for v in top["pair_baskets"].tolist()]
+
+    y_labels = [f"{a[:19]} → {c[:19]}" for a, c in zip(ants, cons, strict=False)]
+    bar_texts = [f"{lft:.2f}x · {cnf:.0f}% prob." for lft, cnf in zip(lifts, confs, strict=False)]
+    colors = [
+        tokens["teal_500"] if lft >= 1.15 else tokens["brass_500"] if lft > 1.0 else tokens["text_muted"]
+        for lft in lifts
+    ]
+    hover_texts = [
+        f"<b>Se compra:</b> {a}<br>"
+        f"<b>Ofertar:</b> {c}<br>"
+        f"<b>Sinergia (Lift):</b> {lft:.2f}x acima do acaso<br>"
+        f"<b>Probabilidade (Confiança):</b> {cnf:.1f}%<br>"
+        f"Suporte: {sup:.2f}% ({pb} cestas)"
+        for a, c, lft, cnf, sup, pb in zip(ants, cons, lifts, confs, sups, baskets, strict=False)
+    ]
+
+    fig = go.Figure(
+        go.Bar(
+            x=lifts,
+            y=y_labels,
+            orientation="h",
+            marker={"color": colors},
+            text=bar_texts,
+            textposition="outside",
+            cliponaxis=False,
+            customdata=hover_texts,
+            hovertemplate="%{customdata}<extra></extra>",
+        )
+    )
+    fig.add_vline(
+        x=1.0,
+        line_dash="dot",
+        line_width=1.2,
+        line_color=tokens["text_muted"],
+        annotation_text="Base 1,0x",
+        annotation_position="top right",
+        annotation_font={"size": 9.5, "color": tokens["text_muted"]},
+    )
+    max_x = max(max(lifts, default=1.2) * 1.34, 1.35)
+    fig.update_layout(
+        template=template_name,
+        title=None,
+        xaxis={"title": "Sinergia de Combo (Lift x)", "range": [0, max_x], "automargin": True},
+        yaxis={"title": None, "automargin": True, "tickfont": {"size": 10}},
+        height=275,
+        margin={"l": 12, "r": 20, "t": 12, "b": 24},
     )
     return fig

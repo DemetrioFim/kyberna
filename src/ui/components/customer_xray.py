@@ -3,6 +3,11 @@ from __future__ import annotations
 import pandas as pd
 import streamlit as st
 
+from src.services.dto import CommercialPageDTO
+from src.ui.components.commercial_charts import cycle_health_funnel_chart
+from src.ui.components.justice_sections import render_critical_customers_table
+from src.ui.components.prescription import section_header
+from src.ui.components.tables import render_silent_churn_table
 from src.ui.formatting import format_brl
 
 
@@ -64,8 +69,8 @@ def render_customer_xray_card(
 
     card_html = (
         "<div style='background:var(--kyb-card-bg); border:1px solid var(--kyb-border); "
-        "border-left:4px solid var(--kyb-teal); border-radius:8px; padding:0.7rem 0.9rem; "
-        "margin:0.45rem 0 0.55rem 0;'>"
+        "border-left:4px solid var(--kyb-teal); border-radius:8px; padding:0.6rem 0.85rem; "
+        "margin:0.15rem 0 0.45rem 0;'>"
         "<div style='display:flex; justify-content:space-between; align-items:center; "
         "flex-wrap:wrap; gap:0.5rem;'>"
         "<div>"
@@ -109,3 +114,60 @@ def render_customer_xray_card(
             url=wa_url,
             use_container_width=False,
         )
+
+
+def render_risk_action_section(
+    comm_dto: CommercialPageDTO,
+    *,
+    customer_label: str,
+    customer_plural: str,
+    theme_mode: str,
+) -> None:
+    """Renderiza faixa inferior da Aba 2 (Fortaleza): Risco/Churn Silencioso + Funil ou Raio-X 360°."""
+    col_bl, col_br = st.columns([1.35, 1.0])
+    selected_cust = None
+    with col_bl:
+        section_header(
+            f"{customer_plural} com Maior Risco de Perda & Oportunidade",
+            "Lista priorizada por receita em risco e mix complementar com WhatsApp direto",
+        )
+        risk_cnt = len(comm_dto.priority_risk_df)
+        silent_cnt = len(comm_dto.silent_churn_df)
+        risk_view = str(
+            st.radio(
+                "Visão de Risco",
+                options=["cycle", "silent"],
+                format_func=lambda m: (
+                    f"Risco de Ciclo ({risk_cnt})" if m == "cycle" else f"Churn Silencioso ({silent_cnt})"
+                ),
+                horizontal=True,
+                label_visibility="collapsed",
+                key="fortaleza_risk_table_view",
+            )
+        )
+        if risk_view == "cycle":
+            selected_cust = render_critical_customers_table(comm_dto, customer_label)
+            if selected_cust is None:
+                st.caption("Clique em uma linha para abrir o Raio-X 360° no painel ao lado.")
+        else:
+            render_silent_churn_table(comm_dto.silent_churn_df, customer_label, height=185)
+    with col_br:
+        if selected_cust is not None:
+            section_header(
+                "Ficha Raio-X 360° da Conta",
+                "Desmarque a linha na tabela ao lado para retornar ao Funil de Saúde",
+            )
+            render_customer_xray_card(selected_cust, comm_dto.top_white_space_deals_df, customer_label)
+        else:
+            section_header(
+                "Funil de Saúde do Ciclo de Recompra",
+                "Proporção de clientes saudáveis, em janela pré-churn e adormecidos",
+            )
+            if not comm_dto.cycle_funnel_df.empty:
+                st.plotly_chart(
+                    cycle_health_funnel_chart(comm_dto.cycle_funnel_df, theme_mode=theme_mode),
+                    use_container_width=True,
+                    theme=None,
+                )
+            else:
+                st.info("Sem dados de funil no filtro atual.")

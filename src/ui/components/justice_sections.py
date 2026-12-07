@@ -343,7 +343,6 @@ def render_white_space_deals_table(
         "customer_name",
         "rfm_segment",
         "apriori_rule_view",
-        "apriori_support_pct",
         "apriori_confidence_pct",
         "apriori_lift",
         "potential_revenue_brl",
@@ -354,8 +353,7 @@ def render_white_space_deals_table(
         columns={
             "customer_name": customer_label,
             "rfm_segment": "Segmento RFM",
-            "apriori_rule_view": "Regra Apriori",
-            "apriori_support_pct": "Suporte",
+            "apriori_rule_view": "Combo Sugerido",
             "apriori_confidence_pct": "Confiança",
             "apriori_lift": "Lift",
             "potential_revenue_brl": "Potencial",
@@ -367,7 +365,6 @@ def render_white_space_deals_table(
     fmt_map: dict[Any, str | Callable[[object], str] | None] = {
         k: fn
         for k, fn in (
-            ("Suporte", lambda v: fmt_pct_cell(v, decimals=2)),
             ("Confiança", fmt_pct_cell),
             ("Lift", lambda v: f"{float(str(v)):.2f}x"),
             ("Potencial", lambda v: fmt_brl_cell(v, decimals=0)),
