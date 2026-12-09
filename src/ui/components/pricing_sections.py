@@ -211,7 +211,7 @@ def _render_shap_panel(
         f"Escopo: <strong>{shap_dto.scope_label}</strong> · "
         f"Esperado: <strong>{exp_txt}</strong> · "
         f"Praticado: <strong>{real_txt}</strong> · "
-        f"Resíduo: <strong style='color:{gap_color};'>{gap_txt}</strong></div>",
+        f"Desvio s/ lastro: <strong style='color:{gap_color};'>{gap_txt}</strong></div>",
         unsafe_allow_html=True,
     )
     st.plotly_chart(
@@ -244,7 +244,6 @@ def render_pricing_analytics_fragment(state: AppState, pricing_dto: PricingPageD
             labels_map[key_val] = f"[{prefix}] {scope_label} (Gap: {float(gap_pp):+.1f} pp)"
             scope_family_map[key_val] = str(fam_val)
 
-    st.markdown("<div style='height:0.45rem;'></div>", unsafe_allow_html=True)
     c_scope, c_toggle = st.columns([1.85, 0.85], vertical_alignment="center")
     with c_scope:
         selected_key = st.selectbox(
@@ -292,11 +291,11 @@ def render_pricing_analytics_fragment(state: AppState, pricing_dto: PricingPageD
     col_l, col_r = st.columns([1.0, 1.05])
     with col_l:
         section_header(
-            "Banda de Preço Realizado vs. Contextual (Boxplot)",
-            "Dispersão real (P05-P95) sobre a banda justa [P25-P75] e piso de 15% MC",
+            "Preço Praticado vs. Faixa Ideal",
+            "Dispersão praticada sobre a faixa justa esperada e piso mínimo de 15% MC",
             help_text=(
-                "Vendas abaixo da faixa verde translúcida ocorreram abaixo do esperado para porte, "
-                "volume e frete regionais."
+                "Vendas abaixo da faixa verde translúcida (P25-P75) ocorreram abaixo do esperado "
+                "para porte, volume e frete regionais."
             ),
         )
         if not active_boxplot_df.empty:
@@ -325,11 +324,11 @@ def render_pricing_analytics_fragment(state: AppState, pricing_dto: PricingPageD
         )
     with col_r:
         section_header(
-            "Drivers de Preço — SHAP Waterfall (Regressão)",
-            "Decomposição exata da tabela base até o preço esperado vs. praticado real",
+            "Fatores de Formação de Preço (SHAP)",
+            "Como porte, volume, frete e mix explicam o preço esperado vs. praticado",
             help_text=(
-                "Explica quanto do desconto decorre de contrapartidas legítimas e escancara o "
-                "resíduo sem lastro comercial."
+                "Decomposição exata da tabela base até o preço esperado: mostra quanto do desconto "
+                "tem contrapartida legítima e evidencia o desvio sem lastro comercial."
             ),
         )
         _render_shap_panel(state, sel_type=sel_type, sel_id=sel_id, unit_mode=unit_mode)

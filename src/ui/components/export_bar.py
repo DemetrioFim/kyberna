@@ -10,6 +10,29 @@ from src.services.export_service import (
 )
 
 
+@st.cache_data(ttl=300, show_spinner=False)
+def _cached_commercial_export_bytes(
+    risk_df: pd.DataFrame,
+    white_space_df: pd.DataFrame,
+    scenario_name: str,
+    apriori_rules_df: pd.DataFrame | None = None,
+) -> tuple[bytes, bytes]:
+    """Gera e cacheia os payloads Excel (.xlsx) e CSV BR para evitar recálculo a cada rerun."""
+    excel_bytes = generate_commercial_action_excel(
+        risk_df,
+        white_space_df,
+        scenario_name,
+        apriori_rules_df=apriori_rules_df,
+    )
+    risk_export = attach_whatsapp_links(
+        risk_df,
+        pitch_col="top_opportunity_pitch",
+        fallback_pitch="Condição especial de reativação de pedido",
+    )
+    csv_bytes = dataframe_to_csv_bom(risk_export)
+    return excel_bytes, csv_bytes
+
+
 def render_commercial_export_bar(
     risk_df: pd.DataFrame,
     white_space_df: pd.DataFrame,
@@ -22,18 +45,12 @@ def render_commercial_export_bar(
     has_data = not risk_df.empty or not white_space_df.empty
 
     if has_data:
-        excel_bytes = generate_commercial_action_excel(
+        excel_bytes, csv_bytes = _cached_commercial_export_bytes(
             risk_df,
             white_space_df,
             scenario_name,
             apriori_rules_df=apriori_rules_df,
         )
-        risk_export = attach_whatsapp_links(
-            risk_df,
-            pitch_col="top_opportunity_pitch",
-            fallback_pitch="Condição especial de reativação de pedido",
-        )
-        csv_bytes = dataframe_to_csv_bom(risk_export)
     else:
         excel_bytes = b""
         csv_bytes = b""

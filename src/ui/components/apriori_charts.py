@@ -299,7 +299,7 @@ def apriori_rules_scatter(
         annotations=annotations,
         xaxis={"title": "Suporte (%) — Frequência nas Cestas", "automargin": True},
         yaxis={"title": "Confiança (%) — Prob. P(B|A)", "automargin": True},
-        height=255,
+        height=275,
         margin={"l": 12, "r": 12, "t": 14, "b": 24},
     )
     return fig

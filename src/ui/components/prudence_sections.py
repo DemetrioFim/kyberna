@@ -186,7 +186,7 @@ def render_monthly_sales_table_section(dto: ExecutivePageDTO) -> None:
         if k in df_display.columns
     }
     st.dataframe(
-        df_display.style.format(fmt_map),
+        df_display.style.format(fmt_map, na_rep="—"),
         use_container_width=True,
         height=185,
         hide_index=True,

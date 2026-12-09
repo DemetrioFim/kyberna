@@ -67,30 +67,26 @@ def render_optimal_adjustment_banner(
         f"(<b>{'+' if opt_gain_brl >= 0 else ''}{format_brl(opt_gain_brl, compact=True)}</b> vs. atual)"
     )
 
-    c_info, c_btn = st.columns([3.2, 1.0])
-    with c_info:
-        st.markdown(
-            "<div style='background:var(--kyb-card-bg); border:1px solid var(--kyb-border); "
-            "border-left:3px solid var(--kyb-teal); border-radius:8px; padding:0.55rem 0.85rem; "
-            "margin:0.35rem 0 0.6rem 0; font-size:0.78rem; line-height:1.45;'>"
-            f"<div><strong>Ajuste Ideal ({'Banda ' + band_txt if has_band else band_txt}):</strong> "
-            f"{opt_label}{gain_html}</div>"
-            f"<div style='color:var(--kyb-text-muted); margin-top:0.15rem;'>"
-            f"<strong>Elasticidade Real (β = {beta_val:.2f}):</strong> {el_html}</div>"
-            "</div>",
-            unsafe_allow_html=True,
-        )
-    with c_btn:
-        st.markdown("<div style='height:0.35rem;'></div>", unsafe_allow_html=True)
-        btn_label = f"Aplicar Ajuste Ideal ({opt_pct_rounded:+.1f}%)".replace(".", ",")
-        st.button(
-            btn_label,
-            key="sim_apply_optimal_btn",
-            use_container_width=True,
-            on_click=_apply_optimal_price_callback,
-            args=(opt_pct_rounded,),
-            help=f"Posiciona o slider de Ajuste de Preço em {opt_pct_rounded:+.1f}% ({scope_label}).",
-        )
+    st.markdown(
+        "<div style='background:var(--kyb-card-bg); border:1px solid var(--kyb-border); "
+        "border-left:3px solid var(--kyb-teal); border-radius:8px; padding:0.55rem 0.85rem; "
+        "margin:0.15rem 0 0.45rem 0; font-size:0.78rem; line-height:1.42;'>"
+        f"<div><strong>Ajuste Ideal ({'Banda ' + band_txt if has_band else band_txt}):</strong> "
+        f"{opt_label}{gain_html}</div>"
+        f"<div style='color:var(--kyb-text-muted); margin-top:0.15rem;'>"
+        f"<strong>Elasticidade Real (β = {beta_val:.2f}):</strong> {el_html}</div>"
+        "</div>",
+        unsafe_allow_html=True,
+    )
+    btn_label = f"Aplicar Ajuste Ideal ({opt_pct_rounded:+.1f}%)".replace(".", ",")
+    st.button(
+        btn_label,
+        key="sim_apply_optimal_btn",
+        use_container_width=True,
+        on_click=_apply_optimal_price_callback,
+        args=(opt_pct_rounded,),
+        help=f"Posiciona o slider de Ajuste de Preço em {opt_pct_rounded:+.1f}% ({scope_label}).",
+    )
 
 
 def resolve_active_beta(elasticity_df: pd.DataFrame, selected_family: str) -> tuple[float, str]:
@@ -228,56 +224,6 @@ def render_simulator_kpis(res: SimulationResult, baseline_margin_pct: float) -> 
             accent="brass",
             help_text="Variação mínima de volume para empatar o lucro comparada ao volume esperado via β.",
         )
-
-
-def render_breakeven_callout(res: SimulationResult) -> None:
-    """Renderiza o card resumo de Margem Projetada, Impacto e Breakeven vs. Volume."""
-    delta_color = (
-        "var(--kyb-pos)"
-        if res.margin_delta_brl > 0
-        else "var(--kyb-neg)"
-        if res.margin_delta_brl < 0
-        else "var(--kyb-text-muted)"
-    )
-    delta_sign = "+" if res.margin_delta_brl > 0 else ""
-    be_str = (
-        f"{res.breakeven_volume_change_pct:+.1f}%"
-        if res.breakeven_volume_change_pct is not None
-        else "Inviável (m_unit <= 0)"
-    )
-    proj_str = f"{res.projected_volume_change_pct:+.1f}%"
-    lbl_style = (
-        'style="font-size: 0.74rem; font-weight: 700; text-transform: uppercase; '
-        'letter-spacing: 0.04em; color: var(--kyb-text-muted); margin-bottom: 0.15rem;"'
-    )
-    card_html = (
-        '<div style="background: var(--kyb-card-bg); border: 1px solid var(--kyb-border); '
-        'border-radius: 8px; padding: 0.7rem 0.95rem; margin: 0.25rem 0 0.45rem 0;">'
-        '<div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem;">'
-        "<div>"
-        f"<div {lbl_style}>Margem Projetada</div>"
-        '<div style="font-size: 1.25rem; font-weight: 700; color: var(--kyb-text); line-height: 1.15;">'
-        f"{format_brl(res.contribution_margin_1, compact=True)}</div>"
-        f'<div style="font-size: 0.78rem; color: var(--kyb-text-muted); margin-top: 0.15rem;">'
-        f"Receita: {format_brl(res.gross_revenue_1, compact=True)} • Margem: {res.margin_pct_1:.1f}%</div>"
-        "</div>"
-        '<div style="text-align: right;">'
-        f"<div {lbl_style}>Impacto no Lucro</div>"
-        f'<div style="font-size: 1.25rem; font-weight: 700; color: {delta_color}; line-height: 1.15;">'
-        f"{delta_sign}{format_brl(res.margin_delta_brl, compact=True)}</div>"
-        f'<div style="font-size: 0.76rem; color: {delta_color}; margin-top: 0.15rem; font-weight: 600;">'
-        f"{res.verdict}</div>"
-        "</div>"
-        "</div>"
-        '<div style="display: flex; justify-content: space-between; gap: 1rem; margin-top: 0.45rem; '
-        "padding-top: 0.4rem; border-top: 1px dashed var(--kyb-border); font-size: 0.8rem; "
-        'color: var(--kyb-text);">'
-        f"<span><strong>Volume de Equilíbrio (Breakeven):</strong> {be_str}</span>"
-        f"<span><strong>Volume Projetado (β):</strong> {proj_str}</span>"
-        "</div>"
-        "</div>"
-    )
-    st.markdown(card_html, unsafe_allow_html=True)
 
 
 def render_scenario_comparator(

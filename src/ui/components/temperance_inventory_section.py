@@ -101,6 +101,7 @@ def render_unlock_cash_combos_table(
     )
 
 
+@st.fragment
 def render_locked_inventory_table(
     dto: TemperancePageDTO,
     inv_dto: InventoryPageDTO | None = None,

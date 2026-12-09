@@ -7,7 +7,7 @@ from src.services.dto import CommercialPageDTO, TemperancePageDTO
 from src.ui.cache import cached_commercial_dashboard, cached_temperance_dashboard
 from src.ui.components.apriori_charts import (
     RFM_SEGMENT_ORDER,
-    apriori_combos_bar_chart,
+    apriori_rules_scatter,
     white_space_heatmap_v2,
 )
 from src.ui.components.charts import quadrant_scatter
@@ -57,63 +57,53 @@ def _format_apriori_level(level: str) -> str:
     return "Por Produto (SKU)" if level == "sku" else "Por Família"
 
 
-def _render_tab_cross_sell(
+@st.fragment
+def _render_cross_sell_apriori_fragment(
+    comm_dto: CommercialPageDTO,
+    *,
+    theme_mode: str,
+) -> None:
+    """Fragmento isolado para o Scatter Apriori sem reexecutar a página inteira."""
+    c_hdr, c_rad = st.columns([1.55, 1.0], vertical_alignment="center")
+    with c_hdr:
+        section_header(
+            "Top Combos de Cross-Sell (Apriori)",
+            "Associações reais descobertas nas cestas de compra (Suporte x Confiança x Lift)",
+            help_text=(
+                "<b>Suporte (%):</b> frequência conjunta nas cestas.<br>"
+                "<b>Confiança (%):</b> prob. P(Ofertar B | Já compra A).<br>"
+                "<b>Lift (x):</b> alavancagem acima do acaso (Lift > 1,0x = sinergia real)."
+            ),
+        )
+    with c_rad:
+        apriori_level = st.radio(
+            "Granularidade Apriori",
+            options=["sku", "family"],
+            index=0,
+            format_func=_format_apriori_level,
+            key="ws_apriori_level",
+            horizontal=True,
+            label_visibility="collapsed",
+        )
+    st.plotly_chart(
+        apriori_rules_scatter(
+            comm_dto.apriori_rules_df,
+            rule_level=str(apriori_level),
+            theme_mode=theme_mode,
+        ),
+        use_container_width=True,
+        theme=None,
+    )
+
+
+@st.fragment
+def _render_cross_sell_deals_fragment(
     state: AppState,
     scenario_cfg: ScenarioConfig,
     comm_dto: CommercialPageDTO,
 ) -> None:
-    """Aba 1: Cross-Sell & Mix (Modelo Apriori Explicável + RFM Explícito)."""
+    """Fragmento isolado para exploração RFM/Família e exportação comercial."""
     labels = scenario_cfg.labels
-    theme_mode = state.theme_mode
-    render_commercial_cross_sell_kpis(comm_dto)
-
-    col_l, col_r = st.columns([1.0, 1.05])
-    with col_l:
-        section_header(
-            "Mapa de Oportunidades: Família x Segmento RFM",
-            "Potencial financeiro e lojas elegíveis nos 9 segmentos RFM",
-            help_text=(
-                "Cruza famílias recomendadas com os 9 segmentos RFM (do maior engajamento à "
-                "recuperação), exibindo receita potencial e quantidade de lojas por célula."
-            ),
-        )
-        st.plotly_chart(
-            white_space_heatmap_v2(comm_dto.white_space_matrix_df, theme_mode=theme_mode),
-            use_container_width=True,
-            theme=None,
-        )
-    with col_r:
-        c_hdr, c_rad = st.columns([1.55, 1.0], vertical_alignment="center")
-        with c_hdr:
-            section_header(
-                "Top Combos de Cross-Sell (Apriori)",
-                "Combinações reais com maior sinergia (Lift) e probabilidade de compra conjunta",
-                help_text=(
-                    "<b>Sinergia (Lift):</b> quantas vezes mais provável é a venda conjunta vs. acaso "
-                    "(acima de 1,0x = sinergia real).<br>"
-                    "<b>Probabilidade (Confiança):</b> % de clientes que levam B quando já compram A."
-                ),
-            )
-        with c_rad:
-            apriori_level = st.radio(
-                "Granularidade Apriori",
-                options=["sku", "family"],
-                index=0,
-                format_func=_format_apriori_level,
-                key="ws_apriori_level",
-                horizontal=True,
-                label_visibility="collapsed",
-            )
-        st.plotly_chart(
-            apriori_combos_bar_chart(
-                comm_dto.apriori_rules_df,
-                rule_level=str(apriori_level),
-                theme_mode=theme_mode,
-            ),
-            use_container_width=True,
-            theme=None,
-        )
-
     deals_df = comm_dto.top_white_space_deals_df
     present_rfm = (
         [str(s) for s in deals_df["rfm_segment"].dropna().unique().tolist()]
@@ -196,6 +186,36 @@ def _render_tab_cross_sell(
             scenario_name=scenario_cfg.display_name,
             apriori_rules_df=comm_dto.apriori_rules_df,
         )
+
+
+def _render_tab_cross_sell(
+    state: AppState,
+    scenario_cfg: ScenarioConfig,
+    comm_dto: CommercialPageDTO,
+) -> None:
+    """Aba 1: Cross-Sell & Mix (Modelo Apriori Explicável + RFM Explícito)."""
+    theme_mode = state.theme_mode
+    render_commercial_cross_sell_kpis(comm_dto)
+
+    col_l, col_r = st.columns([1.0, 1.05])
+    with col_l:
+        section_header(
+            "Mapa de Oportunidades: Família x Segmento RFM",
+            "Potencial financeiro e lojas elegíveis nos 9 segmentos RFM",
+            help_text=(
+                "Cruza famílias recomendadas com os 9 segmentos RFM (do maior engajamento à "
+                "recuperação), exibindo receita potencial e quantidade de lojas por célula."
+            ),
+        )
+        st.plotly_chart(
+            white_space_heatmap_v2(comm_dto.white_space_matrix_df, theme_mode=theme_mode),
+            use_container_width=True,
+            theme=None,
+        )
+    with col_r:
+        _render_cross_sell_apriori_fragment(comm_dto, theme_mode=theme_mode)
+
+    _render_cross_sell_deals_fragment(state, scenario_cfg, comm_dto)
 
 
 def _render_tab_risk_opportunities(

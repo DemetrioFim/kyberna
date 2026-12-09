@@ -163,19 +163,23 @@ pages = [
     st.Page(
         str(app_dir / "pages" / "1_executive.py"),
         title="1. Prudência · Visão Administrativa",
+        url_path="prudencia",
         default=True,
     ),
     st.Page(
         str(app_dir / "pages" / "4_simulator.py"),
         title="2. Fortaleza · Visão Comercial",
+        url_path="fortaleza",
     ),
     st.Page(
         str(app_dir / "pages" / "2_commercial_radar.py"),
         title="3. Justiça · Visão Financeira",
+        url_path="justica",
     ),
     st.Page(
         str(app_dir / "pages" / "3_inventory_demand.py"),
         title="4. Temperança · Visão Integrada 360°",
+        url_path="temperanca",
     ),
 ]
 

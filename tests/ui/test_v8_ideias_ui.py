@@ -47,17 +47,14 @@ def test_pvm_bridge_toggle_in_justice_dre() -> None:
     all_md_yoy = " ".join(m.value for m in at_yoy.markdown)
     assert "Bridge PVM" in all_md_yoy
 
-    # 2. Com all + pop exibe st.info instrutivo sem quebrar
+    # 2. Com all + pop (sem janela comparativa), toggle PVM fica oculto mantendo DRE pura
     at_all = AppTest.from_file(str(page_path), default_timeout=30)
     at_all.session_state["scenario_id"] = "c1_toys"
     at_all.session_state["period_preset"] = "all"
     at_all.session_state["comparison_mode"] = "pop"
     at_all.run()
     assert not at_all.exception
-    pvm_toggle_all = next(t for t in at_all.toggle if t.key == "dre_pvm_toggle")
-    pvm_toggle_all.set_value(True).run()
-    assert not at_all.exception
-    assert any("Bridge PVM" in str(info.value) for info in at_all.info)
+    assert not any(t.key == "dre_pvm_toggle" for t in at_all.toggle)
 
 
 def test_fortaleza_xray_prompt_and_components() -> None:

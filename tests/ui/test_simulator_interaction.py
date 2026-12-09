@@ -26,8 +26,8 @@ def test_simulator_zero_levers_and_controls_present() -> None:
 
     all_markdown = " ".join(m.value for m in at.markdown)
     assert "Neutro (Baseline)" in all_markdown
-    assert "Volume de Equilíbrio (Breakeven):" in all_markdown
-    assert "Volume Projetado (β):" in all_markdown
+    assert "Equilíbrio vs. Projetado" in all_markdown
+    assert "Volume proj. (β):" in all_markdown
     assert "Receita Bruta Simulada" in all_markdown
     assert "Impacto Direto no Lucro" in all_markdown
     assert "Ajuste Ideal (" in all_markdown

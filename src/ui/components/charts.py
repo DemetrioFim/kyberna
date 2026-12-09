@@ -117,15 +117,13 @@ def dual_trend(
     monthly_df: pd.DataFrame,
     theme_mode: str = "light",
     target_margin_pct: float | None = 26.0,
+    comp_monthly_df: pd.DataFrame | None = None,
+    comparison_mode: str = "pop",
 ) -> go.Figure:
-    """Gera o gráfico de Tendência Dupla: Faturamento Bruto (Barras) x Margem Líquida % (Linha).
+    """Gera o gráfico de Tendência Dupla: Faturamento Bruto (Barras) x Margem % (Linha).
 
-    Evidencia visualmente o 'efeito boca de jacaré' (quando a receita cresce mas a margem percentual cai).
-    Espera colunas:
-        - `month_label`: Rótulo do mês (ex: 'Jan/24', 'Fev/24').
-        - `gross_revenue`: Receita bruta mensal (R$).
-        - `margin_pct`: Margem de contribuição líquida percentual (ex: 27.5).
-        - `avg_discount_pct` (opcional): Desconto médio praticado no mês.
+    Quando `comp_monthly_df` é fornecido, exibe barras e linha tracejada comparativas do
+    período anterior (YoY/PoP) lado a lado com o período atual.
     """
     tokens = get_theme_tokens(theme_mode)
     template_name = "kyberna_dark" if theme_mode == "dark" else "kyberna_light"
@@ -136,19 +134,62 @@ def dual_trend(
         return fig
 
     x_vals = monthly_df["month_label"].tolist()
+    has_comp = comp_monthly_df is not None and not comp_monthly_df.empty
+    comp_tag = "Ano Ant." if comparison_mode == "yoy" else "Per. Ant."
 
-    # Barra: Faturamento Bruto (Eixo Primário Y1)
+    # Barra: Faturamento Bruto Atual (Eixo Primário Y1)
     bar_trace = go.Bar(
         x=x_vals,
         y=monthly_df["gross_revenue"].tolist(),
-        name="Faturamento Bruto (R$)",
+        name="Fat. Bruto (Atual)" if has_comp else "Faturamento Bruto (R$)",
         marker_color=tokens["teal_500"],
-        opacity=0.85,
+        opacity=0.88,
         yaxis="y",
         hovertemplate="<b>%{x}</b><br>Faturamento: R$ %{y:,.2f}<extra></extra>",
     )
 
-    # Linha: Margem de Contribuição % (Eixo Secundário Y2)
+    traces: list[go.BaseTraceType] = [bar_trace]
+    max_comp_gross = 0.0
+    comp_m_min = 999.0
+    comp_m_max = -999.0
+
+    if has_comp and comp_monthly_df is not None:
+        n_cur = len(x_vals)
+        comp_sub = comp_monthly_df.tail(n_cur).reset_index(drop=True)
+        n_pair = min(n_cur, len(comp_sub))
+        if n_pair > 0:
+            x_pair = x_vals[-n_pair:]
+            comp_rev = [float(v) for v in comp_sub["gross_revenue"].iloc[-n_pair:]]
+            comp_mc = [float(v) for v in comp_sub["margin_pct"].iloc[-n_pair:]]
+            comp_lbls = [str(v) for v in comp_sub["month_label"].iloc[-n_pair:]]
+            max_comp_gross = max(comp_rev, default=0.0)
+            comp_m_min = min(comp_mc, default=999.0)
+            comp_m_max = max(comp_mc, default=-999.0)
+            traces.append(
+                go.Bar(
+                    x=x_pair,
+                    y=comp_rev,
+                    customdata=comp_lbls,
+                    name=f"Fat. ({comp_tag})",
+                    marker_color="rgba(148, 163, 184, 0.42)",
+                    yaxis="y",
+                    hovertemplate="<b>%{customdata}</b><br>Fat. Base: R$ %{y:,.2f}<extra></extra>",
+                )
+            )
+            traces.append(
+                go.Scatter(
+                    x=x_pair,
+                    y=comp_mc,
+                    customdata=comp_lbls,
+                    name=f"MC % ({comp_tag})",
+                    mode="lines",
+                    line={"color": "rgba(148, 163, 184, 0.78)", "width": 2, "dash": "dot"},
+                    yaxis="y2",
+                    hovertemplate="<b>%{customdata}</b><br>MC % Base: %{y:.1f}%<extra></extra>",
+                )
+            )
+
+    # Linha: Margem de Contribuição % Atual (Eixo Secundário Y2)
     has_disc = "avg_discount_pct" in monthly_df.columns
     hover_line = (
         "<b>%{x}</b><br>MC %: %{y:.1f}%<br>Desconto Médio: %{customdata:.1f}%<extra></extra>"
@@ -161,15 +202,16 @@ def dual_trend(
         x=x_vals,
         y=monthly_df["margin_pct"].tolist(),
         customdata=custom_d,
-        name="Margem de Contribuição (%)",
+        name="MC % (Atual)" if has_comp else "Margem de Contribuição (%)",
         mode="lines+markers",
         line={"color": tokens["brass_500"], "width": 3},
-        marker={"size": 8, "color": tokens["brass_500"]},
+        marker={"size": 7 if has_comp else 8, "color": tokens["brass_500"]},
         yaxis="y2",
         hovertemplate=hover_line,
     )
+    traces.append(line_trace)
 
-    fig = go.Figure(data=[bar_trace, line_trace])
+    fig = go.Figure(data=traces)
 
     if target_margin_pct is not None:
         fig.add_hline(
@@ -186,11 +228,11 @@ def dual_trend(
             annotation_font_color=tokens["warning"],
         )
 
-    m_min = float(monthly_df["margin_pct"].min())
-    m_max = float(monthly_df["margin_pct"].max())
+    m_min = min(float(monthly_df["margin_pct"].min()), comp_m_min)
+    m_max = max(float(monthly_df["margin_pct"].max()), comp_m_max)
     y2_low = min(15.0, m_min - 3.0)
     y2_high = max(35.0, m_max + 3.0)
-    max_gross = float(monthly_df["gross_revenue"].max())
+    max_gross = max(float(monthly_df["gross_revenue"].max()), max_comp_gross)
     yaxis_cfg: dict[str, object] = {
         "title": {"text": "Faturamento (R$)", "standoff": 8},
         "side": "left",
@@ -203,6 +245,7 @@ def dual_trend(
     fig.update_layout(
         template=template_name,
         title=None,
+        barmode="group",
         xaxis={"automargin": True},
         yaxis=yaxis_cfg,
         yaxis2={

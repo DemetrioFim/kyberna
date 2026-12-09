@@ -4,6 +4,8 @@ import math
 from datetime import date, datetime
 from typing import Literal
 
+import streamlit as st
+
 
 def format_brl(
     value: float | int | None,
@@ -106,11 +108,26 @@ def format_date_br(value: date | datetime | str | None) -> str:
     return value.strftime("%d/%m/%Y")
 
 
+def _active_comparison_prefix() -> str:
+    """Retorna o prefixo comparativo ('YoY' ou 'PoP') quando executado em sessão Streamlit."""
+    try:
+        if st.runtime.exists():
+            mode = st.session_state.get("comparison_mode")
+            if mode == "yoy":
+                return "YoY"
+            if mode == "pop":
+                return "PoP"
+    except Exception:
+        return ""
+    return ""
+
+
 def get_delta_html(
     delta: float | None,
     kind: Literal["pct", "pp", "brl", "int", "float"] = "pct",
     invert_color: bool = False,
     label_suffix: str = "",
+    prefix: str | None = None,
 ) -> str:
     """Gera tag HTML de badge semântico com classes do tema Kyberna.
 
@@ -119,6 +136,7 @@ def get_delta_html(
         kind: Tipo de formatação ('pct', 'pp', 'brl', 'int', 'float').
         invert_color: Inverte semântica de cor (positivo vira vermelho para custos/impostos/perdas).
         label_suffix: Sufixo adicional no texto (ex: 'm', 'd', 'fam').
+        prefix: Prefixo explícito opcional (ex: 'YoY' ou 'PoP'); padrão detecta da sessão.
     """
     if delta is None:
         return '<span class="badge badge-source">—</span>'
@@ -138,17 +156,19 @@ def get_delta_html(
     elif kind == "pp":
         val_str = format_pp(delta, decimals=1, signed=True)
     elif kind == "brl":
-        prefix = "+R$ " if is_positive else "-R$ "
-        val_str = f"{prefix}{format_brl(abs(delta), compact=True, decimals=1)[3:]}"
+        prefix_brl = "+R$ " if is_positive else "-R$ "
+        val_str = f"{prefix_brl}{format_brl(abs(delta), compact=True, decimals=1)[3:]}"
     elif kind == "float":
         sign = "+" if is_positive else ""
         val_str = f"{sign}{float(delta):.1f}".replace(".", ",")
     else:
-        prefix = "+" if is_positive else ""
-        val_str = f"{prefix}{format_int(delta)}"
+        prefix_int = "+" if is_positive else ""
+        val_str = f"{prefix_int}{format_int(delta)}"
 
+    eff_prefix = _active_comparison_prefix() if prefix is None else prefix
+    prefix_txt = f"{eff_prefix} " if eff_prefix else ""
     suffix = f" {label_suffix}" if label_suffix else ""
-    return f'<span class="badge {badge_class}">{val_str}{suffix}</span>'
+    return f'<span class="badge {badge_class}">{prefix_txt}{val_str}{suffix}</span>'
 
 
 def _to_valid_float(value: object) -> float | None:

@@ -58,6 +58,59 @@ header[data-testid="stHeader"] button,
   pointer-events: auto !important;
 }
 
+/* Botão único de expandir/retrair a barra lateral sempre visível e com contraste em Light/Dark */
+[data-testid="stExpandSidebarButton"],
+[data-testid="stSidebarCollapseButton"] {
+  opacity: 1 !important;
+  visibility: visible !important;
+}
+
+header[data-testid="stHeader"] button,
+[data-testid="stSidebarCollapsedControl"] button,
+[data-testid="stExpandSidebarButton"] button,
+button[data-testid="stExpandSidebarButton"],
+[data-testid="stSidebarHeader"] button,
+button[data-testid="stSidebarCollapseButton"] {
+  opacity: 1 !important;
+  visibility: visible !important;
+  background-color: var(--kyb-card-bg) !important;
+  color: var(--kyb-text) !important;
+  border: 1px solid var(--kyb-border) !important;
+  border-radius: 6px !important;
+  box-shadow: var(--kyb-shadow) !important;
+  transition: border-color 0.15s ease, color 0.15s ease !important;
+}
+
+header[data-testid="stHeader"] button:hover,
+[data-testid="stSidebarCollapsedControl"] button:hover,
+[data-testid="stExpandSidebarButton"] button:hover,
+button[data-testid="stExpandSidebarButton"]:hover,
+[data-testid="stSidebarHeader"] button:hover,
+button[data-testid="stSidebarCollapseButton"]:hover {
+  border-color: var(--kyb-teal) !important;
+  color: var(--kyb-teal) !important;
+}
+
+header[data-testid="stHeader"] button span,
+header[data-testid="stHeader"] button [data-testid="stIconMaterial"],
+[data-testid="stSidebarCollapsedControl"] button span,
+[data-testid="stExpandSidebarButton"] span,
+[data-testid="stSidebarHeader"] button span,
+[data-testid="stSidebarCollapseButton"] span {
+  color: var(--kyb-text) !important;
+  opacity: 1 !important;
+}
+
+header[data-testid="stHeader"] button svg,
+[data-testid="stSidebarCollapsedControl"] button svg,
+[data-testid="stExpandSidebarButton"] svg,
+[data-testid="stSidebarHeader"] button svg,
+[data-testid="stSidebarCollapseButton"] svg {
+  color: var(--kyb-text) !important;
+  fill: currentColor !important;
+  opacity: 1 !important;
+}
+
 /* Impede sobreposição da logo duplicada e do botão Deploy no topo do cockpit-header */
 header[data-testid="stHeader"] [data-testid="stLogo"],
 header[data-testid="stHeader"] img,

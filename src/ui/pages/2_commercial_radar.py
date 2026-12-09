@@ -46,45 +46,54 @@ def _render_tab_dre(
     customer_plural: str,
 ) -> None:
     """Aba 1: DRE Gerencial & Margem Real."""
-    st.markdown(
-        "<div style='font-size:0.78rem; color:var(--kyb-text-muted); margin-bottom:0.25rem;'>"
-        f"<strong style='color:var(--kyb-text);'>Janela:</strong> {exec_dto.period_label} · "
-        f"<span style='color:var(--kyb-teal); font-weight:600;'>{exec_dto.comparison_label}</span>"
-        "</div>",
-        unsafe_allow_html=True,
-    )
     render_prudence_kpis(exec_dto, customer_plural)
 
     col_l, col_r = st.columns([1.0, 1.05])
     with col_l:
-        show_pvm = st.toggle(
-            "Ver Bridge PVM vs. Período Anterior",
-            value=False,
-            key="dre_pvm_toggle",
-        )
-        if show_pvm:
-            section_header(
-                "Bridge PVM — Variação da Margem de Contribuição",
-                "Decomposição exata entre Volume, Preço Tabela, Mix e Descontos/Custos",
-                help_text="Concilia ao centavo: MC Base + Volume + Preço + Mix + Desc./Custos = MC Atual.",
-            )
-            if not exec_dto.pvm_bridge_df.empty:
-                st.plotly_chart(
-                    pvm_bridge_chart(exec_dto.pvm_bridge_df, theme_mode=state.theme_mode),
-                    use_container_width=True,
-                    theme=None,
+        has_pvm = not exec_dto.pvm_bridge_df.empty
+        show_pvm = False
+        if has_pvm:
+            c_hdr, c_tgl = st.columns([1.75, 1.15], vertical_alignment="center")
+            with c_tgl:
+                show_pvm = st.toggle(
+                    "Explicar Variação (PVM)",
+                    value=False,
+                    key="dre_pvm_toggle",
+                    help=(
+                        "Alterna para o Bridge PVM: decompõe por que a Margem variou frente ao "
+                        "período anterior (Volume, Preço, Mix e Descontos/Custos)."
+                    ),
                 )
-            else:
-                st.info(
-                    "Sem janela comparativa ativa para o Bridge PVM neste recorte. "
-                    "Ative 'Comparar c/ Ano Anterior (YoY)' ou selecione um período fechado."
-                )
+            with c_hdr:
+                if show_pvm:
+                    section_header(
+                        "Bridge PVM — Variação da Margem de Contribuição",
+                        "Decomposição exata entre Volume, Preço Tabela, Mix e Descontos/Custos",
+                        help_text=(
+                            "Concilia ao centavo: MC Base + Volume + Preço + Mix + Desc./Custos = MC Atual."
+                        ),
+                    )
+                else:
+                    section_header(
+                        "Decomposição DRE Completa (Waterfall)",
+                        "Do faturamento bruto de tabela até a margem de contribuição",
+                        help_text=(
+                            "Deduz descontos comerciais, impostos (ICMS/PIS/COFINS), CPV, comissões e frete."
+                        ),
+                    )
         else:
             section_header(
                 "Decomposição DRE Completa (Waterfall)",
                 "Do faturamento bruto de tabela até a margem de contribuição",
-                help_text="Deduz descontos comerciais, impostos (ICMS/PIS/COFINS), CPV, comissões e frete.",
+                help_text=("Deduz descontos comerciais, impostos (ICMS/PIS/COFINS), CPV, comissões e frete."),
             )
+        if show_pvm:
+            st.plotly_chart(
+                pvm_bridge_chart(exec_dto.pvm_bridge_df, theme_mode=state.theme_mode),
+                use_container_width=True,
+                theme=None,
+            )
+        else:
             st.plotly_chart(
                 waterfall_margin(exec_dto.waterfall_df, theme_mode=state.theme_mode),
                 use_container_width=True,
@@ -93,7 +102,7 @@ def _render_tab_dre(
     with col_r:
         section_header(
             "Ritmo Mensal: Faturamento vs. Margem de Contribuição %",
-            "Evolução temporal de volume frente à meta de rentabilidade",
+            "Evolução temporal de volume frente à meta e ao período comparativo ativo",
             help_text="Identifica se ganhos de volume estão ocorrendo com sacrifício de margem.",
         )
         st.plotly_chart(
@@ -101,6 +110,8 @@ def _render_tab_dre(
                 exec_dto.monthly_trend_df,
                 theme_mode=state.theme_mode,
                 target_margin_pct=exec_dto.kpis.margin_target_pct,
+                comp_monthly_df=exec_dto.comp_monthly_trend_df,
+                comparison_mode=state.comparison_mode,
             ),
             use_container_width=True,
             theme=None,
@@ -177,8 +188,8 @@ def _render_tab_pricing(
     col_bl, col_br = st.columns([1.2, 1.0])
     with col_bl:
         section_header(
-            "Auditoria de Desvios de Preço (Fora da Banda)",
-            "SKUs com maior vazamento financeiro abaixo do piso contextual P25",
+            "SKUs Abaixo da Faixa Ideal",
+            "Produtos com maior vazamento financeiro abaixo do piso contextual P25",
         )
         render_pricing_deviations_table(pricing_dto)
     with col_br:
@@ -269,7 +280,7 @@ def render_page() -> None:
         [
             "DRE Gerencial & Margem Real",
             "Fluxo de Caixa, Runway & Ciclo (NCG)",
-            "Precificação, Banda Ideal & Drivers (SHAP)",
+            "Precificação, Faixa Ideal & Fatores de Preço",
         ]
     )
     with tab_dre:

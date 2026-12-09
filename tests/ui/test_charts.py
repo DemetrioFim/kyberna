@@ -56,6 +56,22 @@ def test_dual_trend_figure_light_and_dark() -> None:
     assert fig.data[1].type == "scatter"
     assert fig.layout.yaxis2.overlaying == "y"
 
+    comp_monthly = pd.DataFrame(
+        [
+            {"month_label": "Jan/23", "gross_revenue": 480000.0, "margin_pct": 27.9},
+            {"month_label": "Fev/23", "gross_revenue": 500000.0, "margin_pct": 26.8},
+            {"month_label": "Mar/23", "gross_revenue": 550000.0, "margin_pct": 25.4},
+        ]
+    )
+    fig_yoy = dual_trend(
+        monthly,
+        theme_mode="dark",
+        comp_monthly_df=comp_monthly,
+        comparison_mode="yoy",
+    )
+    assert len(fig_yoy.data) == 4
+    assert fig_yoy.layout.barmode == "group"
+
 
 def test_abc_xyz_heatmap_figure() -> None:
     """Gera mapa de calor da Matriz 3x3 ABC/XYZ e confere anotações de célula."""

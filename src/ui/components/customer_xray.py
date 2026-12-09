@@ -116,6 +116,7 @@ def render_customer_xray_card(
         )
 
 
+@st.fragment
 def render_risk_action_section(
     comm_dto: CommercialPageDTO,
     *,

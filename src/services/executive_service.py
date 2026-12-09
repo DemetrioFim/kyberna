@@ -259,6 +259,20 @@ def build_executive_dashboard(
         comp_end_date_key=comp_end_date_key,
         comparison_mode=comparison_mode,
     )
+    comp_monthly_trend_df = (
+        get_monthly_margin_trend(
+            repo,
+            scenario_id,
+            regiao=regiao,
+            uf=uf,
+            families=families,
+            sales_reps=sales_reps,
+            start_date_key=win.prev_start,
+            end_date_key=win.prev_end,
+        )
+        if win is not None
+        else pd.DataFrame()
+    )
     if win is not None:
         can_reuse = start_date_key is not None and not (selected_cell and selected_cell != "Todas")
         sku_deltas = compute_abc_xyz_period_deltas(
@@ -359,6 +373,7 @@ def build_executive_dashboard(
         headline_text=headline_text,
         waterfall_df=waterfall_df,
         monthly_trend_df=monthly_trend_df,
+        comp_monthly_trend_df=comp_monthly_trend_df,
         abc_xyz_matrix_df=abc_xyz_matrix_df,
         abc_xyz_skus_df=abc_xyz_skus_df,
         top_generators_df=top_gen_p,

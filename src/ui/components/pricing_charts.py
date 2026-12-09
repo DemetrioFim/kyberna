@@ -116,7 +116,7 @@ def price_band_boxplot_chart(
             x=band_width,
             base=band_low,
             orientation="h",
-            name="Banda Contextual [P25-P75]",
+            name="Faixa Ideal (P25-P75)",
             marker={"color": "rgba(13, 148, 136, 0.22)", "line": {"width": 0}},
             hoverinfo="skip",
         )
@@ -132,7 +132,7 @@ def price_band_boxplot_chart(
             upperfence=[float(v) for v in df[c_p95]],
             mean=[float(v) for v in df[c_mean]],
             orientation="h",
-            name="Praticado (P05-P95)",
+            name="Praticado (mín.-máx.)",
             marker={"color": tokens["teal_500"]},
             line={"color": tokens["teal_500"], "width": 1.6},
             fillcolor="rgba(13, 148, 136, 0.42)",

@@ -48,9 +48,9 @@ def test_pricing_tab_shap_selector_interaction() -> None:
     assert not at.exception
 
     all_markdown = html.unescape(" ".join(m.value for m in at.markdown))
-    assert "Banda de Preço Realizado vs. Contextual (Boxplot)" in all_markdown
-    assert "Drivers de Preço — SHAP Waterfall (Regressão)" in all_markdown
-    assert "Auditoria de Desvios de Preço (Fora da Banda)" in all_markdown
+    assert "Preço Praticado vs. Faixa Ideal" in all_markdown
+    assert "Fatores de Formação de Preço (SHAP)" in all_markdown
+    assert "SKUs Abaixo da Faixa Ideal" in all_markdown
     assert "Veredito de Política de Preços" in all_markdown
 
     shap_selectors = [sb for sb in at.selectbox if sb.key == "pricing_shap_scope_select"]

@@ -14,7 +14,6 @@ from src.ui.components.simulator_controls import (
     ALL_FAMILIES_OPT,
     NO_SKU_OPT,
     build_sku_band_options,
-    render_breakeven_callout,
     render_optimal_adjustment_banner,
     render_scenario_comparator,
     render_simulator_kpis,
@@ -198,7 +197,13 @@ def render_what_if_quick_fragment(
         render_simulator_kpis(res, dto.kpis.contribution_margin_pct)
 
     with c_summary:
-        render_breakeven_callout(res)
+        render_optimal_adjustment_banner(
+            res,
+            scope_label=scope_label,
+            active_family=active_family,
+            beta_val=beta_active,
+            band_caption=band_caption,
+        )
         render_scenario_comparator(
             res,
             scope_label=scope_label,
@@ -207,14 +212,6 @@ def render_what_if_quick_fragment(
             cost_pct=float(cost_delta),
             comm_pp=float(comm_delta),
         )
-
-    render_optimal_adjustment_banner(
-        res,
-        scope_label=scope_label,
-        active_family=active_family,
-        beta_val=beta_active,
-        band_caption=band_caption,
-    )
 
     _render_simulator_charts(
         res,

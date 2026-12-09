@@ -137,3 +137,26 @@ def test_no_margem_liquida_in_ui_strings() -> None:
             ):
                 violations.append(f"{py_file.name}:{node.lineno}")
     assert not violations, f"Strings de UI com 'Margem Líquida' residual: {violations}"
+
+
+def test_zero_expanders_in_ui() -> None:
+    """Garante 0 chamadas st.expander em src/ui/pages e src/ui/components (enquadramento PBI 1080p)."""
+    ui_root = get_project_root() / "src" / "ui"
+    target_files = sorted(
+        list((ui_root / "pages").glob("*.py")) + list((ui_root / "components").glob("*.py"))
+    )
+    violations: list[str] = []
+    for py_file in target_files:
+        if py_file.name == "__init__.py":
+            continue
+        tree = ast.parse(py_file.read_text(encoding="utf-8"))
+        for node in ast.walk(tree):
+            if (
+                isinstance(node, ast.Call)
+                and isinstance(node.func, ast.Attribute)
+                and node.func.attr == "expander"
+                and isinstance(node.func.value, ast.Name)
+                and node.func.value.id == "st"
+            ):
+                violations.append(f"{py_file.name}:{node.lineno}")
+    assert not violations, f"Chamadas st.expander proibidas encontradas em UI: {violations}"

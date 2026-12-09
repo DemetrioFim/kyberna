@@ -94,6 +94,7 @@ class ExecutivePageDTO(BaseModel):
     headline_text: str
     waterfall_df: pd.DataFrame
     monthly_trend_df: pd.DataFrame
+    comp_monthly_trend_df: pd.DataFrame = Field(default_factory=pd.DataFrame)
     abc_xyz_matrix_df: pd.DataFrame
     abc_xyz_skus_df: pd.DataFrame
     top_generators_df: pd.DataFrame
