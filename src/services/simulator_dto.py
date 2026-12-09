@@ -109,6 +109,10 @@ class SimulationResult(BaseModel):
     optimal_price_change_pct: float
     optimal_margin_brl: float
     band_constrained_optimal_pct: float = 0.0
+    effective_band_low_pct: float = -0.12
+    effective_band_high_pct: float = 0.08
+    margin_breakeven_price_pct: float | None = None
     is_outside_band: bool = False
     profit_curve_df: pd.DataFrame
     tornado_df: pd.DataFrame
+    impact_bridge_df: pd.DataFrame = Field(default_factory=pd.DataFrame)

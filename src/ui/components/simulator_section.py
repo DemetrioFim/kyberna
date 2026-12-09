@@ -6,9 +6,10 @@ import streamlit as st
 from src.services.dto import ExecutivePageDTO, SimulationLevers, SimulationResult
 from src.services.simulator import simulate
 from src.ui.cache import cached_family_elasticity, cached_simulation_baseline
+from src.ui.components.prescription import section_header
 from src.ui.components.simulator_charts import (
     profit_curve_chart,
-    tornado_sensitivity_chart,
+    simulation_impact_waterfall_chart,
 )
 from src.ui.components.simulator_controls import (
     ALL_FAMILIES_OPT,
@@ -31,9 +32,14 @@ def _render_simulator_charts(
     band_caption: str,
     theme_mode: str,
 ) -> None:
-    """Renderiza Curva Lucro x Preço com Banda Ideal e gráfico Tornado."""
+    """Renderiza Curva Trade-Off Margem x Volume e Ponte Dinâmica de Impacto por Alavanca."""
     c_chart_l, c_chart_r = st.columns(2)
     with c_chart_l:
+        section_header(
+            "Curva de Trade-Off: Margem (R$) x Volume (%)",
+            "Mostra o ganho/perda de margem frente à queda ou alta de volume pela elasticidade β",
+            help_text="Subir preço eleva margem unitária, mas reduz volume (linha tracejada à direita).",
+        )
         st.plotly_chart(
             profit_curve_chart(
                 res,
@@ -64,8 +70,13 @@ def _render_simulator_charts(
                 unsafe_allow_html=True,
             )
     with c_chart_r:
+        section_header(
+            "Peso de Cada Alavanca na Margem Simulada (R$)",
+            "Decomposição exata da formação do lucro simulado: Preço, Desconto, CMV, Comissão e Volume (β)",
+            help_text="Explica ao centavo como cada slider e a perda/ganho de volume compõem o resultado.",
+        )
         st.plotly_chart(
-            tornado_sensitivity_chart(res.tornado_df, theme_mode=theme_mode),
+            simulation_impact_waterfall_chart(res.impact_bridge_df, theme_mode=theme_mode),
             use_container_width=True,
             theme=None,
         )
@@ -197,7 +208,7 @@ def render_what_if_quick_fragment(
         render_simulator_kpis(res, dto.kpis.contribution_margin_pct)
 
     with c_summary:
-        render_optimal_adjustment_banner(
+        opt_pct_rounded = render_optimal_adjustment_banner(
             res,
             scope_label=scope_label,
             active_family=active_family,
@@ -211,13 +222,19 @@ def render_what_if_quick_fragment(
             discount_pp=float(discount_delta),
             cost_pct=float(cost_delta),
             comm_pp=float(comm_delta),
+            optimal_price_pct=opt_pct_rounded,
         )
 
+    eff_band_caption = (
+        f"[{res.effective_band_low_pct * 100.0:+.1f}%, {res.effective_band_high_pct * 100.0:+.1f}%]"
+        if band_caption
+        else ""
+    )
     _render_simulator_charts(
         res,
         price_delta=float(price_delta),
-        band_low_frac=band_low_frac,
-        band_high_frac=band_high_frac,
-        band_caption=band_caption,
+        band_low_frac=res.effective_band_low_pct,
+        band_high_frac=res.effective_band_high_pct,
+        band_caption=eff_band_caption,
         theme_mode=theme_mode,
     )

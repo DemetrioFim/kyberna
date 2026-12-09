@@ -41,8 +41,9 @@ def render_optimal_adjustment_banner(
     active_family: str,
     beta_val: float,
     band_caption: str,
-) -> None:
-    """Exibe indicativo claro do Ajuste Ideal na Banda, explicação do β e botão de 1 clique."""
+) -> float:
+    """Exibe indicativo claro do Ajuste Ideal na Banda + Elasticidade β e retorna o % ótimo."""
+    del scope_label
     has_band = bool(band_caption)
     opt_pct = res.band_constrained_optimal_pct * 100.0 if has_band else res.optimal_price_change_pct * 100.0
     opt_pct_rounded = round(float(opt_pct), 1)
@@ -54,7 +55,11 @@ def render_optimal_adjustment_banner(
         opt_margin = float(df["contribution_margin"].iloc[idx])
 
     opt_gain_brl = opt_margin - res.contribution_margin_0
-    band_txt = band_caption or "Grade Global [-25%, +25%]"
+    band_txt = (
+        f"[{res.effective_band_low_pct * 100.0:+.1f}%, {res.effective_band_high_pct * 100.0:+.1f}%]"
+        if has_band
+        else "Grade Global [-25%, +25%]"
+    )
     fam_txt = active_family if active_family != ALL_FAMILIES_OPT else "média do portfólio"
     el_html = format_elasticity_explanation(beta_val, fam_txt)
     opt_label = (
@@ -78,15 +83,7 @@ def render_optimal_adjustment_banner(
         "</div>",
         unsafe_allow_html=True,
     )
-    btn_label = f"Aplicar Ajuste Ideal ({opt_pct_rounded:+.1f}%)".replace(".", ",")
-    st.button(
-        btn_label,
-        key="sim_apply_optimal_btn",
-        use_container_width=True,
-        on_click=_apply_optimal_price_callback,
-        args=(opt_pct_rounded,),
-        help=f"Posiciona o slider de Ajuste de Preço em {opt_pct_rounded:+.1f}% ({scope_label}).",
-    )
+    return opt_pct_rounded
 
 
 def resolve_active_beta(elasticity_df: pd.DataFrame, selected_family: str) -> tuple[float, str]:
@@ -234,13 +231,28 @@ def render_scenario_comparator(
     discount_pp: float,
     cost_pct: float,
     comm_pp: float,
+    optimal_price_pct: float | None = None,
 ) -> None:
-    """Gerencia e exibe até 3 cenários salvos na sessão para comparação lado a lado."""
+    """Exibe barra única de ações (Aplicar Ideal, Salvar, Limpar) e tabela comparativa."""
     if "saved_simulations" not in st.session_state:
         st.session_state.saved_simulations = []
 
     saved: list[dict[str, str]] = st.session_state.saved_simulations
-    c_save, c_clear = st.columns([1.0, 1.0])
+    if optimal_price_pct is not None:
+        c_opt, c_save, c_clear = st.columns([1.2, 1.0, 0.8])
+        with c_opt:
+            opt_lbl = f"Aplicar Ideal ({optimal_price_pct:+.1f}%)".replace(".", ",")
+            st.button(
+                opt_lbl,
+                key="sim_apply_optimal_btn",
+                use_container_width=True,
+                on_click=_apply_optimal_price_callback,
+                args=(optimal_price_pct,),
+                help=f"Posiciona o slider de Ajuste de Preço em {optimal_price_pct:+.1f}% ({scope_label}).",
+            )
+    else:
+        c_save, c_clear = st.columns([1.0, 1.0])
+
     with c_save:
         if st.button("Salvar Cenário", key="sim_save_btn", use_container_width=True):
             entry = {
@@ -257,7 +269,7 @@ def render_scenario_comparator(
             saved.append(entry)
             st.session_state.saved_simulations = saved
     with c_clear:
-        if st.button("Limpar Comparação", key="sim_clear_btn", use_container_width=True):
+        if st.button("Limpar", key="sim_clear_btn", use_container_width=True):
             st.session_state.saved_simulations = []
 
     if st.session_state.saved_simulations:

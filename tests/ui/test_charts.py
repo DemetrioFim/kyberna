@@ -315,7 +315,10 @@ def test_profit_curve_chart_renders_price_band_vrect() -> None:
     """Valida sombreamento da Banda Ideal [P25-P75] e marcador Ótimo na Banda."""
     from src.services.dto import ExecutiveKpisDTO, SimulationBaseline, SimulationLevers
     from src.services.simulator import simulate
-    from src.ui.components.simulator_charts import profit_curve_chart
+    from src.ui.components.simulator_charts import (
+        profit_curve_chart,
+        simulation_impact_waterfall_chart,
+    )
 
     kpis = ExecutiveKpisDTO(
         gross_revenue=1_000_000.0,
@@ -334,9 +337,21 @@ def test_profit_curve_chart_renders_price_band_vrect() -> None:
         total_boxes=1200.0,
         total_units=15000,
     )
-    levers = SimulationLevers(band_low_change_pct=-0.05, band_high_change_pct=0.08)
+    levers = SimulationLevers(
+        delta_price_pct=0.04,
+        delta_cogs_pct=0.08,
+        band_low_change_pct=-0.05,
+        band_high_change_pct=0.08,
+    )
     res = simulate(SimulationBaseline.from_executive_kpis(kpis, beta_elasticity=-1.2), levers)
-    fig = profit_curve_chart(res, 0.0, band_low_pct=-5.0, band_high_pct=8.0, theme_mode="light")
+    fig = profit_curve_chart(res, 4.0, band_low_pct=-5.0, band_high_pct=8.0, theme_mode="light")
 
-    assert len(fig.layout.shapes) >= 1
+    assert len(fig.layout.shapes) >= 2
     assert any(tr.name == "Ótimo na Banda" for tr in fig.data)
+    assert any(tr.name == "Volume Projetado (%)" for tr in fig.data)
+    assert any(tr.name == "Repasse Mín. (Empate)" for tr in fig.data)
+    assert fig.layout.yaxis2.overlaying == "y"
+
+    fig_bridge = simulation_impact_waterfall_chart(res.impact_bridge_df, theme_mode="dark")
+    assert len(fig_bridge.data) == 1
+    assert fig_bridge.data[0].type == "waterfall"

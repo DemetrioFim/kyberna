@@ -11,6 +11,7 @@ from src.ui.theme import get_theme_tokens
 __all__ = [
     "elasticity_family_chart",
     "profit_curve_chart",
+    "simulation_impact_waterfall_chart",
     "tornado_sensitivity_chart",
 ]
 
@@ -23,18 +24,19 @@ def profit_curve_chart(
     band_high_pct: float | None = None,
     theme_mode: str = "light",
 ) -> go.Figure:
-    """Curva Lucro x Preço com marcadores Atual (0%), Simulado, Banda Ideal e Ótimo."""
+    """Curva Trade-Off Margem (R$) x Volume (%) com Banda Dinâmica, Empate e Ótimo."""
     tokens = get_theme_tokens(theme_mode)
     template_name = "kyberna_dark" if theme_mode == "dark" else "kyberna_light"
 
     df = sim_result.profit_curve_df.copy()
     if df.empty:
         fig = go.Figure()
-        fig.update_layout(template=template_name, title=None, height=260)
+        fig.update_layout(template=template_name, title=None, height=265)
         return fig
 
     x_pct = df["delta_price_pct"] * 100.0
     y_margin = df["contribution_margin"]
+    y_vol_pct = (df["volume_ratio"] - 1.0) * 100.0 if "volume_ratio" in df.columns else None
 
     fig = go.Figure()
     has_band = band_low_pct is not None and band_high_pct is not None and band_low_pct <= band_high_pct
@@ -52,18 +54,53 @@ def profit_curve_chart(
             annotation_font_size=10,
         )
 
+    gross_arr = (
+        df["gross_revenue"].to_numpy(dtype=float)
+        if "gross_revenue" in df.columns
+        else np.zeros(len(df), dtype=float)
+    )
+    vol_arr = y_vol_pct.to_numpy(dtype=float) if y_vol_pct is not None else np.zeros(len(df), dtype=float)
+    hover_custom = np.column_stack([gross_arr, vol_arr])
+
     fig.add_trace(
         go.Scatter(
             x=x_pct,
             y=y_margin,
+            customdata=hover_custom,
             mode="lines",
-            name="Lucro Projetado",
+            name="Lucro Projetado (R$)",
             line={"color": tokens["teal_500"], "width": 2.6},
-            hovertemplate="Δ Preço: %{x:+.1f}%<br>Margem: R$ %{y:,.0f}<extra></extra>",
+            yaxis="y",
+            hovertemplate=(
+                "Δ Preço: %{x:+.1f}%<br>"
+                "Margem: R$ %{y:,.0f}<br>"
+                "Faturamento: R$ %{customdata[0]:,.0f}<br>"
+                "Volume (β): %{customdata[1]:+.1f}%<extra></extra>"
+            ),
         )
     )
+    fig.add_hline(
+        y=sim_result.contribution_margin_0,
+        line_dash="dot",
+        line_width=1.2,
+        line_color=tokens["text_muted"],
+        annotation_text=f"Margem Atual ({format_brl(sim_result.contribution_margin_0, compact=True)})",
+        annotation_position="bottom right",
+        annotation_font={"size": 9.5, "color": tokens["text_muted"]},
+    )
+    if y_vol_pct is not None:
+        fig.add_trace(
+            go.Scatter(
+                x=x_pct,
+                y=y_vol_pct,
+                mode="lines",
+                name="Volume Projetado (%)",
+                line={"color": tokens["warning"], "width": 2.0, "dash": "dash"},
+                yaxis="y2",
+                hovertemplate="Δ Preço: %{x:+.1f}%<br>Volume (β): %{y:+.1f}%<extra></extra>",
+            )
+        )
 
-    # Ponto Atual (0%)
     fig.add_trace(
         go.Scatter(
             x=[0.0],
@@ -77,7 +114,6 @@ def profit_curve_chart(
         )
     )
 
-    # Ponto Simulado
     fig.add_trace(
         go.Scatter(
             x=[current_price_pct],
@@ -92,7 +128,6 @@ def profit_curve_chart(
         )
     )
 
-    # Ponto Ótimo (restrito à Banda Ideal quando ativa)
     if has_band:
         opt_frac = sim_result.band_constrained_optimal_pct
         opt_pct = opt_frac * 100.0
@@ -131,14 +166,116 @@ def profit_curve_chart(
         borderpad=2,
     )
 
+    if sim_result.margin_breakeven_price_pct is not None:
+        be_pct = sim_result.margin_breakeven_price_pct * 100.0
+        fig.add_trace(
+            go.Scatter(
+                x=[be_pct],
+                y=[sim_result.contribution_margin_0],
+                mode="markers",
+                name="Repasse Mín. (Empate)",
+                marker={"color": tokens["warning"], "size": 10, "symbol": "x"},
+                hovertemplate=(
+                    f"<b>Repasse Mínimo ({be_pct:+.1f}%)</b><br>"
+                    f"Empata Margem Atual: {format_brl(sim_result.contribution_margin_0)}<extra></extra>"
+                ),
+            )
+        )
+        fig.add_annotation(
+            x=be_pct,
+            y=sim_result.contribution_margin_0,
+            text=f"Repasse mín.: {be_pct:+.1f}%",
+            showarrow=True,
+            arrowhead=0,
+            arrowcolor=tokens["warning"],
+            ax=0,
+            ay=-26,
+            font={"size": 9.5, "color": tokens["warning"]},
+            bgcolor=tokens["surface_card"],
+            bordercolor=tokens["warning"],
+            borderpad=2,
+        )
+
     fig.update_layout(
         template=template_name,
         title=None,
         height=265,
-        margin={"l": 16, "r": 12, "t": 36, "b": 18},
+        margin={"l": 16, "r": 28, "t": 36, "b": 18},
         legend={"orientation": "h", "yanchor": "bottom", "y": 1.04, "xanchor": "right", "x": 1.0},
         xaxis={"title": {"text": "Variação de Preço de Tabela (%)", "standoff": 8}, "automargin": True},
         yaxis={"title": {"text": "Margem de Contribuição (R$)", "standoff": 8}, "automargin": True},
+        yaxis2={
+            "title": {"text": "Volume (%)", "standoff": 6},
+            "side": "right",
+            "overlaying": "y",
+            "ticksuffix": "%",
+            "showgrid": False,
+            "automargin": True,
+        },
+    )
+    return fig
+
+
+def simulation_impact_waterfall_chart(
+    impact_bridge_df: pd.DataFrame,
+    *,
+    theme_mode: str = "light",
+) -> go.Figure:
+    """Waterfall dinâmico mostrando o peso de cada alavanca e volume (β) na margem simulada."""
+    tokens = get_theme_tokens(theme_mode)
+    template_name = "kyberna_dark" if theme_mode == "dark" else "kyberna_light"
+
+    if impact_bridge_df.empty:
+        fig = go.Figure()
+        fig.update_layout(template=template_name, title=None, height=265)
+        return fig
+
+    measures = impact_bridge_df["measure"].astype(str).tolist()
+    amounts = [float(v) for v in impact_bridge_df["amount"].tolist()]
+    texts = [
+        format_brl(v, compact=True, decimals=1)
+        if m in ("absolute", "total")
+        else ("R$ 0" if abs(v) < 1.0 else f"{'+' if v > 0 else ''}{format_brl(v, compact=True, decimals=1)}")
+        for v, m in zip(amounts, measures, strict=False)
+    ]
+
+    fig = go.Figure(
+        go.Waterfall(
+            x=impact_bridge_df["label"].astype(str).tolist(),
+            y=amounts,
+            measure=measures,
+            text=texts,
+            textposition="outside",
+            cliponaxis=False,
+            connector={"line": {"color": tokens["border_subtle"], "width": 1.2}},
+            increasing={"marker": {"color": tokens["positive"]}},
+            decreasing={"marker": {"color": tokens["negative"]}},
+            totals={"marker": {"color": tokens["teal_500"]}},
+            hovertemplate="<b>%{x}</b><br>Impacto / Nível: %{text}<extra></extra>",
+        )
+    )
+    y_vals = [amounts[0], amounts[-1]]
+    cum = amounts[0]
+    for v, m in zip(amounts[1:-1], measures[1:-1], strict=False):
+        if m == "relative":
+            cum += v
+            y_vals.append(cum)
+    y_min = min(y_vals)
+    y_max = max(y_vals)
+    pad = max((y_max - y_min) * 0.35, abs(y_max) * 0.12, 1.0)
+
+    fig.update_layout(
+        template=template_name,
+        title=None,
+        height=265,
+        showlegend=False,
+        margin={"l": 16, "r": 12, "t": 22, "b": 22},
+        xaxis={"title": None, "automargin": True, "tickfont": {"size": 10}},
+        yaxis={
+            "title": {"text": "Margem de Contribuição (R$)", "standoff": 8},
+            "range": [max(0.0, y_min - pad), y_max + pad],
+            "automargin": True,
+        },
     )
     return fig
 
@@ -157,7 +294,6 @@ def tornado_sensitivity_chart(
         fig.update_layout(template=template_name, title=None, height=260)
         return fig
 
-    # Inverter ordem para que o driver de maior swing fique no topo do gráfico horizontal
     df = tornado_df.sort_values("swing_brl", ascending=True).reset_index(drop=True)
     adv_labels = df["adverse_label"].tolist() if "adverse_label" in df.columns else ["Adverso"] * len(df)
     fav_labels = (

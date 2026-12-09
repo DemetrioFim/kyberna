@@ -191,7 +191,7 @@ def test_simulate_apply_elasticity_toggle_and_curves_latency() -> None:
     assert elapsed_ms < 50.0
     assert res.volume_ratio == 1.0
     assert res.projected_volume_change_pct == 0.0
-    assert len(res.profit_curve_df) == 41
+    assert len(res.profit_curve_df) == 101
     assert res.optimal_margin_brl == pytest.approx(
         float(res.profit_curve_df["contribution_margin"].max()),
         abs=1e-2,
@@ -218,3 +218,48 @@ def test_tornado_sensitivity_sign_semantics() -> None:
     assert by_driver.loc["Desconto (±2 p.p.)", "favorable_label"] == "-2 p.p. desc."
     assert by_driver.loc["Comissão (±1 p.p.)", "adverse_label"] == "+1 p.p. comiss."
     assert by_driver.loc["Comissão (±1 p.p.)", "favorable_label"] == "-1 p.p. comiss."
+
+
+def test_simulation_impact_bridge_closes_to_exact_margin_delta() -> None:
+    """Garante fechamento contábil exato da ponte dinâmica por alavanca + efeito volume (β)."""
+    baseline = SimulationBaseline.from_executive_kpis(_make_sample_kpis(), beta_elasticity=-1.2)
+    res = simulate(
+        baseline,
+        SimulationLevers(
+            delta_price_pct=0.05,
+            delta_discount_pp=-0.02,
+            delta_cogs_pct=-0.03,
+            delta_commission_pp=-0.01,
+            apply_elasticity=True,
+        ),
+    )
+    bridge = res.impact_bridge_df
+    assert len(bridge) == 7
+    assert list(bridge["step_key"]) == ["base", "price", "discount", "cogs", "commission", "volume", "final"]
+    rel_sum = float(bridge[bridge["measure"] == "relative"]["amount"].sum())
+    assert rel_sum == pytest.approx(res.margin_delta_brl, abs=0.05)
+    # Volume caiu pelo aumento efetivo de preço líquido -> efeito volume negativo
+    vol_effect = float(bridge.set_index("step_key").loc["volume", "amount"])
+    assert vol_effect < 0.0
+
+
+def test_dynamic_band_and_margin_breakeven_under_cost_shock() -> None:
+    """Banda reage ao desconto e choque de CMV +8% calcula o repasse mínimo exato de empate."""
+    baseline = SimulationBaseline.from_executive_kpis(_make_sample_kpis(), beta_elasticity=-1.2)
+    res_base = simulate(
+        baseline,
+        SimulationLevers(band_low_change_pct=-0.03, band_high_change_pct=0.03),
+    )
+    assert res_base.margin_breakeven_price_pct is None
+
+    # Reduzir desconto em -2 p.p. desloca a banda efetiva para baixo no preço de tabela
+    res_disc = simulate(
+        baseline,
+        SimulationLevers(delta_discount_pp=-0.02, band_low_change_pct=-0.03, band_high_change_pct=0.03),
+    )
+    assert res_disc.effective_band_high_pct < res_base.effective_band_high_pct
+
+    # Choque de CMV +8% exige repasse positivo para empatar a margem atual
+    res_shock = simulate(baseline, SimulationLevers(delta_cogs_pct=0.08))
+    assert res_shock.margin_breakeven_price_pct is not None
+    assert res_shock.margin_breakeven_price_pct > 0.0
