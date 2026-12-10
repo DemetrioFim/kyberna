@@ -30,7 +30,7 @@ def test_simulator_zero_levers_and_controls_present() -> None:
     assert "Volume proj. (β):" in all_markdown
     assert "Receita Bruta Simulada" in all_markdown
     assert "Impacto Direto no Lucro" in all_markdown
-    assert "Ajuste Ideal (" in all_markdown
+    assert "Máximo na Faixa" in all_markdown
     assert "Elasticidade Real (β =" in all_markdown
     assert any(b.key == "sim_apply_optimal_btn" for b in at.button)
 
@@ -95,3 +95,39 @@ def test_simulator_price_band_warning_and_tactical_sku_mode() -> None:
     assert not at.exception
     sb_keys = {sb.key for sb in at.selectbox}
     assert "sim_scope_sku" in sb_keys
+
+
+def test_simulator_clearance_mode_and_optimal_button() -> None:
+    """Valida modo Queima de Estoque (SKU) com teto de estoque e botao de preco otimo."""
+    page_path = get_project_root() / "src" / "ui" / "pages" / "3_inventory_demand.py"
+    at = AppTest.from_file(str(page_path), default_timeout=15)
+    at.run()
+    assert not at.exception
+
+    mode_radio = next(r for r in at.radio if r.key == "sim_scope_mode")
+    mode_radio.set_value("Queima de Estoque (SKU)").run()
+    assert not at.exception
+
+    sb_keys = {sb.key for sb in at.selectbox}
+    assert {"sim_clear_sku", "sim_clear_horizon"}.issubset(sb_keys)
+    slider_keys = {s.key for s in at.slider}
+    assert {"_clear_target_units", "_clear_price_brl"}.issubset(slider_keys)
+
+    opt_btn = next(b for b in at.button if b.key == "sim_apply_clearance_opt_btn")
+    opt_btn.click().run()
+    assert not at.exception
+
+    # Salvar estrategia e limpar comparacao
+    save_btn = next(b for b in at.button if b.key == "sim_clear_save_btn")
+    save_btn.click().run()
+    assert not at.exception
+    assert len(at.session_state.saved_clearance_simulations) == 1
+
+    clear_btn = next(b for b in at.button if b.key == "sim_clear_clear_btn")
+    clear_btn.click().run()
+    assert not at.exception
+    assert len(at.session_state.saved_clearance_simulations) == 0
+
+    all_markdown = " ".join(m.value for m in at.markdown)
+    assert "Unidades Escoadas" in all_markdown
+    assert "Caixa Recuperado" in all_markdown

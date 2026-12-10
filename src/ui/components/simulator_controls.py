@@ -45,16 +45,6 @@ def render_optimal_adjustment_banner(
     """Exibe indicativo claro do Ajuste Ideal na Banda + Elasticidade β e retorna o % ótimo."""
     del scope_label
     has_band = bool(band_caption)
-    opt_pct = res.band_constrained_optimal_pct * 100.0 if has_band else res.optimal_price_change_pct * 100.0
-    opt_pct_rounded = round(float(opt_pct), 1)
-    df = res.profit_curve_df
-    opt_margin = res.optimal_margin_brl
-    if has_band and not df.empty:
-        deltas = df["delta_price_pct"].to_numpy(dtype=np.float64)
-        idx = int(np.argmin(np.abs(deltas - res.band_constrained_optimal_pct)))
-        opt_margin = float(df["contribution_margin"].iloc[idx])
-
-    opt_gain_brl = opt_margin - res.contribution_margin_0
     band_txt = (
         f"[{res.effective_band_low_pct * 100.0:+.1f}%, {res.effective_band_high_pct * 100.0:+.1f}%]"
         if has_band
@@ -62,28 +52,53 @@ def render_optimal_adjustment_banner(
     )
     fam_txt = active_family if active_family != ALL_FAMILIES_OPT else "média do portfólio"
     el_html = format_elasticity_explanation(beta_val, fam_txt)
-    opt_label = (
-        f"<b>{format_pct(opt_pct_rounded, signed=True)}</b> no preço de tabela"
-        if abs(opt_pct_rounded) >= 0.1
-        else "<b>0,0%</b> (já está no ótimo da banda)"
-    )
-    gain_html = (
-        f" · Margem estimada: <b>{format_brl(opt_margin, compact=True)}</b> "
-        f"(<b>{'+' if opt_gain_brl >= 0 else ''}{format_brl(opt_gain_brl, compact=True)}</b> vs. atual)"
-    )
+
+    if res.margin_breakeven_price_pct is not None:
+        target_pct = round(float(res.margin_breakeven_price_pct * 100.0), 1)
+        headline_html = (
+            f"<strong>Repasse Mínimo p/ Empate:</strong> "
+            f"<b>{format_pct(target_pct, signed=True)}</b> no preço de tabela · "
+            f"empata a margem atual (<b>{format_brl(res.contribution_margin_0, compact=True)}</b>). "
+            f"<span style='color:var(--kyb-warn);'>Acima da Faixa Histórica {band_txt}; "
+            "avalie cortar descontos ou CMV para evitar repasse alto.</span>"
+        )
+    else:
+        opt_pct = (
+            res.band_constrained_optimal_pct * 100.0 if has_band else res.optimal_price_change_pct * 100.0
+        )
+        target_pct = round(float(opt_pct), 1)
+        df = res.profit_curve_df
+        opt_margin = res.optimal_margin_brl
+        if has_band and not df.empty:
+            deltas = df["delta_price_pct"].to_numpy(dtype=np.float64)
+            idx = int(np.argmin(np.abs(deltas - res.band_constrained_optimal_pct)))
+            opt_margin = float(df["contribution_margin"].iloc[idx])
+        opt_gain_brl = opt_margin - res.contribution_margin_0
+        opt_label = (
+            f"<b>{format_pct(target_pct, signed=True)}</b> no preço de tabela"
+            if abs(target_pct) >= 0.1
+            else "<b>0,0%</b> (já está no topo da faixa)"
+        )
+        gain_html = (
+            f" · Margem estimada: <b>{format_brl(opt_margin, compact=True)}</b> "
+            f"(<b>{'+' if opt_gain_brl >= 0 else ''}{format_brl(opt_gain_brl, compact=True)}</b> vs. atual)"
+        )
+        headline_html = (
+            f"<strong>Máximo na {'Faixa ' + band_txt if has_band else band_txt}:</strong> "
+            f"{opt_label}{gain_html}"
+        )
 
     st.markdown(
         "<div style='background:var(--kyb-card-bg); border:1px solid var(--kyb-border); "
         "border-left:3px solid var(--kyb-teal); border-radius:8px; padding:0.55rem 0.85rem; "
         "margin:0.15rem 0 0.45rem 0; font-size:0.78rem; line-height:1.42;'>"
-        f"<div><strong>Ajuste Ideal ({'Banda ' + band_txt if has_band else band_txt}):</strong> "
-        f"{opt_label}{gain_html}</div>"
+        f"<div>{headline_html}</div>"
         f"<div style='color:var(--kyb-text-muted); margin-top:0.15rem;'>"
         f"<strong>Elasticidade Real (β = {beta_val:.2f}):</strong> {el_html}</div>"
         "</div>",
         unsafe_allow_html=True,
     )
-    return opt_pct_rounded
+    return target_pct
 
 
 def resolve_active_beta(elasticity_df: pd.DataFrame, selected_family: str) -> tuple[float, str]:
@@ -239,9 +254,10 @@ def render_scenario_comparator(
 
     saved: list[dict[str, str]] = st.session_state.saved_simulations
     if optimal_price_pct is not None:
-        c_opt, c_save, c_clear = st.columns([1.2, 1.0, 0.8])
+        c_opt, c_save, c_clear = st.columns([1.25, 1.0, 0.75])
         with c_opt:
-            opt_lbl = f"Aplicar Ideal ({optimal_price_pct:+.1f}%)".replace(".", ",")
+            prefix = "Aplicar Repasse" if res.margin_breakeven_price_pct is not None else "Aplicar Alvo"
+            opt_lbl = f"{prefix} ({optimal_price_pct:+.1f}%)".replace(".", ",")
             st.button(
                 opt_lbl,
                 key="sim_apply_optimal_btn",

@@ -786,7 +786,7 @@ h6 a {
    Padronização de Todos os Ícones de Informação/Tooltip para .kyb-info-icon
    ============================================================================== */
 
-[data-testid="stTooltipIcon"] {
+[data-testid="stTooltipIcon"]:not(:has([data-testid="stButton"])) {
   display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;
@@ -802,8 +802,8 @@ h6 a {
   vertical-align: middle !important;
 }
 
-[data-testid="stTooltipIcon"] > button,
-button[data-testid="stTooltipHoverTarget"] {
+[data-testid="stTooltipIcon"]:not(:has([data-testid="stButton"])) > button,
+[data-testid="stTooltipIcon"]:not(:has([data-testid="stButton"])) button[data-testid="stTooltipHoverTarget"] {
   display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;
@@ -823,8 +823,8 @@ button[data-testid="stTooltipHoverTarget"] {
   vertical-align: middle !important;
 }
 
-[data-testid="stTooltipIcon"] > button:hover,
-button[data-testid="stTooltipHoverTarget"]:hover {
+[data-testid="stTooltipIcon"]:not(:has([data-testid="stButton"])) > button:hover,
+[data-testid="stTooltipIcon"]:not(:has([data-testid="stButton"])) button[data-testid="stTooltipHoverTarget"]:hover {
   background-color: var(--kyb-teal) !important;
   color: var(--kyb-card-bg) !important;
   border-color: var(--kyb-teal) !important;
@@ -835,8 +835,8 @@ button[data-testid="stTooltipHoverTarget"]:hover {
   display: none !important;
 }
 
-[data-testid="stTooltipIcon"] > button::after,
-button[data-testid="stTooltipHoverTarget"]::after {
+[data-testid="stTooltipIcon"]:not(:has([data-testid="stButton"])) > button::after,
+[data-testid="stTooltipIcon"]:not(:has([data-testid="stButton"])) button[data-testid="stTooltipHoverTarget"]::after {
   content: "ⓘ" !important;
   font-size: 0.72rem !important;
   font-weight: 700 !important;
@@ -845,8 +845,8 @@ button[data-testid="stTooltipHoverTarget"]::after {
   font-family: inherit !important;
 }
 
-[data-testid="stTooltipIcon"] > button:hover::after,
-button[data-testid="stTooltipHoverTarget"]:hover::after {
+[data-testid="stTooltipIcon"]:not(:has([data-testid="stButton"])) > button:hover::after,
+[data-testid="stTooltipIcon"]:not(:has([data-testid="stButton"])) button[data-testid="stTooltipHoverTarget"]:hover::after {
   color: var(--kyb-card-bg) !important;
 }
 
@@ -939,7 +939,7 @@ button[data-baseweb="tab"]:hover p {
   color: var(--kyb-text) !important;
 }
 
-[data-testid="stSidebar"] [data-testid="stTooltipIcon"] {
+[data-testid="stSidebar"] [data-testid="stTooltipIcon"]:not(:has([data-testid="stButton"])) {
   width: auto !important;
   height: auto !important;
 }

@@ -6,6 +6,7 @@ import streamlit as st
 from src.services.dto import ExecutivePageDTO, SimulationLevers, SimulationResult
 from src.services.simulator import simulate
 from src.ui.cache import cached_family_elasticity, cached_simulation_baseline
+from src.ui.components.clearance_section import render_clearance_mode
 from src.ui.components.prescription import section_header
 from src.ui.components.simulator_charts import (
     profit_curve_chart,
@@ -88,10 +89,27 @@ def render_what_if_quick_fragment(
     *,
     family_bands_df: pd.DataFrame | None = None,
     sku_deviations_df: pd.DataFrame | None = None,
+    inventory_position_df: pd.DataFrame | None = None,
     theme_mode: str = "light",
 ) -> None:
     """Fragmento prescritivo What-If conectado à Banda Ideal de Preço (sem sub-abas)."""
     elasticity_df = cached_family_elasticity(dto.scenario_id)
+    scope_mode = st.radio(
+        "Modo de Escopo",
+        options=["Macro por Família", "Tático por SKU", "Queima de Estoque (SKU)"],
+        horizontal=True,
+        key="sim_scope_mode",
+        label_visibility="collapsed",
+    )
+    if scope_mode == "Queima de Estoque (SKU)":
+        render_clearance_mode(
+            dto,
+            inventory_position_df=inventory_position_df,
+            elasticity_df=elasticity_df,
+            theme_mode=theme_mode,
+        )
+        return
+
     family_opts = [ALL_FAMILIES_OPT]
     if not elasticity_df.empty:
         family_opts.extend(elasticity_df["family"].astype(str).tolist())
@@ -102,13 +120,6 @@ def render_what_if_quick_fragment(
     kpi_slot = st.container()
     c_ctrl, c_summary = st.columns([1.15, 1.0])
     with c_ctrl:
-        scope_mode = st.radio(
-            "Modo de Escopo",
-            options=["Macro por Família", "Tático por SKU"],
-            horizontal=True,
-            key="sim_scope_mode",
-            label_visibility="collapsed",
-        )
         c_scope, c_el = st.columns([1.35, 1.0])
         selected_family = ALL_FAMILIES_OPT
         selected_sku = NO_SKU_OPT

@@ -5,6 +5,7 @@ import pandas as pd
 import plotly.graph_objects as go
 
 from src.services.dto import SimulationResult
+from src.ui.components.executive_charts import tornado_sensitivity_chart
 from src.ui.formatting import format_brl
 from src.ui.theme import get_theme_tokens
 
@@ -48,7 +49,7 @@ def profit_curve_chart(
             line_width=1,
             line_dash="dot",
             line_color=tokens["teal_500"],
-            annotation_text="Banda Ideal [P25-P75]",
+            annotation_text="Faixa Histórica [P25-P75]",
             annotation_position="top left",
             annotation_font_color=tokens["teal_500"],
             annotation_font_size=10,
@@ -128,43 +129,54 @@ def profit_curve_chart(
         )
     )
 
-    if has_band:
+    has_cost_shock = sim_result.margin_breakeven_price_pct is not None
+    if has_band and not has_cost_shock:
         opt_frac = sim_result.band_constrained_optimal_pct
         opt_pct = opt_frac * 100.0
         nearest_idx = int(np.argmin(np.abs(df["delta_price_pct"].to_numpy(dtype=np.float64) - opt_frac)))
         opt_margin = float(df["contribution_margin"].iloc[nearest_idx])
-        opt_name = "Ótimo na Banda"
-    else:
+        fig.add_trace(
+            go.Scatter(
+                x=[opt_pct],
+                y=[opt_margin],
+                mode="markers",
+                name="Máximo na Faixa",
+                marker={"color": tokens["positive"], "size": 11, "symbol": "star"},
+                hovertemplate=(
+                    f"<b>Máximo na Faixa ({opt_pct:+.1f}%)</b><br>"
+                    f"Margem: {format_brl(opt_margin)}<extra></extra>"
+                ),
+            )
+        )
+        fig.add_annotation(
+            x=opt_pct,
+            y=opt_margin,
+            text=f"Máx. faixa: {opt_pct:+.1f}%",
+            showarrow=True,
+            arrowhead=0,
+            arrowcolor=tokens["positive"],
+            ax=28 if opt_pct <= 15.0 else -32,
+            ay=24,
+            font={"size": 10, "color": tokens["positive"]},
+            bgcolor=tokens["surface_card"],
+            bordercolor=tokens["positive"],
+            borderpad=2,
+        )
+    elif not has_band and not has_cost_shock:
         opt_pct = sim_result.optimal_price_change_pct * 100.0
         opt_margin = sim_result.optimal_margin_brl
-        opt_name = "Ótimo"
-
-    fig.add_trace(
-        go.Scatter(
-            x=[opt_pct],
-            y=[opt_margin],
-            mode="markers",
-            name=opt_name,
-            marker={"color": tokens["positive"], "size": 11, "symbol": "star"},
-            hovertemplate=(
-                f"<b>{opt_name} ({opt_pct:+.1f}%)</b><br>Margem: {format_brl(opt_margin)}<extra></extra>"
-            ),
+        fig.add_trace(
+            go.Scatter(
+                x=[opt_pct],
+                y=[opt_margin],
+                mode="markers",
+                name="Ótimo",
+                marker={"color": tokens["positive"], "size": 11, "symbol": "star"},
+                hovertemplate=(
+                    f"<b>Ótimo ({opt_pct:+.1f}%)</b><br>Margem: {format_brl(opt_margin)}<extra></extra>"
+                ),
+            )
         )
-    )
-    fig.add_annotation(
-        x=opt_pct,
-        y=opt_margin,
-        text=f"Ideal: {opt_pct:+.1f}%",
-        showarrow=True,
-        arrowhead=0,
-        arrowcolor=tokens["positive"],
-        ax=28 if opt_pct <= 15.0 else -32,
-        ay=24,
-        font={"size": 10, "color": tokens["positive"]},
-        bgcolor=tokens["surface_card"],
-        bordercolor=tokens["positive"],
-        borderpad=2,
-    )
 
     if sim_result.margin_breakeven_price_pct is not None:
         be_pct = sim_result.margin_breakeven_price_pct * 100.0
@@ -277,64 +289,6 @@ def simulation_impact_waterfall_chart(
             "automargin": True,
         },
     )
-    return fig
-
-
-def tornado_sensitivity_chart(
-    tornado_df: pd.DataFrame,
-    *,
-    theme_mode: str = "light",
-) -> go.Figure:
-    """Gráfico Tornado de sensibilidade individual (impacto R$ na margem)."""
-    tokens = get_theme_tokens(theme_mode)
-    template_name = "kyberna_dark" if theme_mode == "dark" else "kyberna_light"
-
-    if tornado_df.empty:
-        fig = go.Figure()
-        fig.update_layout(template=template_name, title=None, height=260)
-        return fig
-
-    df = tornado_df.sort_values("swing_brl", ascending=True).reset_index(drop=True)
-    adv_labels = df["adverse_label"].tolist() if "adverse_label" in df.columns else ["Adverso"] * len(df)
-    fav_labels = (
-        df["favorable_label"].tolist() if "favorable_label" in df.columns else ["Favorável"] * len(df)
-    )
-
-    fig = go.Figure()
-    fig.add_trace(
-        go.Bar(
-            y=df["driver"],
-            x=df["low_delta_brl"],
-            customdata=adv_labels,
-            orientation="h",
-            name="Cenário Adverso",
-            marker_color=tokens["negative"],
-            hovertemplate="<b>%{y}</b><br>Cenário Adverso (%{customdata}): %{x:+,.0f} R$<extra></extra>",
-        )
-    )
-    fig.add_trace(
-        go.Bar(
-            y=df["driver"],
-            x=df["high_delta_brl"],
-            customdata=fav_labels,
-            orientation="h",
-            name="Cenário Favorável",
-            marker_color=tokens["positive"],
-            hovertemplate="<b>%{y}</b><br>Cenário Favorável (%{customdata}): %{x:+,.0f} R$<extra></extra>",
-        )
-    )
-
-    fig.update_layout(
-        template=template_name,
-        title=None,
-        height=260,
-        barmode="relative",
-        margin={"l": 16, "r": 12, "t": 16, "b": 16},
-        legend={"orientation": "h", "yanchor": "bottom", "y": 1.02, "xanchor": "right", "x": 1.0},
-        xaxis={"title": {"text": "Impacto na Margem (R$)", "standoff": 8}, "automargin": True},
-        yaxis={"title": None, "automargin": True},
-    )
-    fig.add_vline(x=0.0, line_width=1.2, line_dash="solid", line_color=tokens["chart_zero_line"])
     return fig
 
 

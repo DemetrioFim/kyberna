@@ -242,6 +242,7 @@ def render_page() -> None:
             exec_dto,
             family_bands_df=pricing_dto.family_bands_df,
             sku_deviations_df=pricing_dto.deviations_df,
+            inventory_position_df=inv_dto.position_df,
             theme_mode=theme_mode,
         )
 

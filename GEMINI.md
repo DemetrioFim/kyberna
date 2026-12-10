@@ -24,10 +24,11 @@ Fontes de verdade, em ordem de precedência:
 
 Siga este protocolo em **toda** solicitação de implementação:
 
-1. **Contextualizar antes de codar.**
-   - Leia `VISION.md` (seção relevante), `TASKS_REFACTORY.md` (quando executando ondas `V1`..`V4`) e `TASKS.md` antes de qualquer implementação.
-   - Identifique o Marco/Onda (`V1`..`V4` ou `M1`..`M7`) e o ID da tarefa (`<Marco>-<Pilar><Nº>`, ex.: `V4-S1`, `M3-V2`, `M4-V1`), suas **dependências** e seu **Critério de Pronto (DoD)**.
-   - Se uma dependência não estiver `[x]`, avise o usuário e proponha implementá-la primeiro (ou um *stub* explícito e marcado com `# TODO(<ID>)`).
+1. **Registrar a tarefa e aprovar o Plano de Implementação antes de qualquer alteração de código (PORTÃO OBRIGATÓRIO).**
+   - Leia `VISION.md` (seção relevante), `TASKS_REFACTORY.md` (quando executando ondas `V1`..`V9`+) e `TASKS.md` antes de qualquer implementação.
+   - **Antes de executar qualquer ação em código/config/infra:** caso a demanda ainda não exista como tarefa formal, inclua primeiro uma nova tarefa (`[ ]`) no [`TASKS.md`](./TASKS.md) ou no [`TASKS_REFACTORY.md`](./TASKS_REFACTORY.md) seguindo o padrão do guia (`<Marco/Onda>-<Pilar><Nº>`, avaliação `⭐`, arquivos impactados, dependências, Especificação Técnica Mastigada e DoD).
+   - Em seguida, gere o **Implementation Plan (`implementation_plan.md`)** específico dessa tarefa e **aguarde a revisão e aprovação explícita do usuário** antes de editar qualquer arquivo de código.
+   - Se uma dependência da tarefa não estiver `[x]`, avise o usuário e proponha implementá-la primeiro (ou um *stub* explícito e marcado com `# TODO(<ID>)`).
 2. **Uma tarefa (ou fatia solicitada do Marco/Onda) por vez, respeitando os 4 Pilares.**
    - Os 4 pilares dentro de cada Marco/Onda são: 🏗️ Infraestrutura (`I`), 🗄️ Engenharia de Dados & Finanças (`D`), 🧠 Ciência de Dados & Prescrição (`S`) e 🎨 Interface & Visualização (`V`).
    - Não "aproveite para refatorar" arquivos fora do escopo sem pedir. Se notar um problema fora do escopo, registre-o na seção *Achados* do `TASKS.md` / `TASKS_REFACTORY.md`.

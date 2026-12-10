@@ -347,10 +347,17 @@ def test_profit_curve_chart_renders_price_band_vrect() -> None:
     fig = profit_curve_chart(res, 4.0, band_low_pct=-5.0, band_high_pct=8.0, theme_mode="light")
 
     assert len(fig.layout.shapes) >= 2
-    assert any(tr.name == "Ótimo na Banda" for tr in fig.data)
     assert any(tr.name == "Volume Projetado (%)" for tr in fig.data)
     assert any(tr.name == "Repasse Mín. (Empate)" for tr in fig.data)
     assert fig.layout.yaxis2.overlaying == "y"
+
+    # Sem choque de custos, exibe o marcador Máximo na Faixa
+    res_no_shock = simulate(
+        SimulationBaseline.from_executive_kpis(kpis, beta_elasticity=-1.2),
+        SimulationLevers(band_low_change_pct=-0.05, band_high_change_pct=0.08),
+    )
+    fig_band = profit_curve_chart(res_no_shock, 0.0, band_low_pct=-5.0, band_high_pct=8.0, theme_mode="light")
+    assert any(tr.name == "Máximo na Faixa" for tr in fig_band.data)
 
     fig_bridge = simulation_impact_waterfall_chart(res.impact_bridge_df, theme_mode="dark")
     assert len(fig_bridge.data) == 1

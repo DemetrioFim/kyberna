@@ -258,3 +258,61 @@ def pvm_bridge_chart(
         waterfallgap=0.28,
     )
     return fig
+
+
+def tornado_sensitivity_chart(
+    tornado_df: pd.DataFrame,
+    *,
+    theme_mode: str = "light",
+) -> go.Figure:
+    """Gráfico Tornado de sensibilidade individual (impacto R$ na margem)."""
+    tokens = get_theme_tokens(theme_mode)
+    template_name = "kyberna_dark" if theme_mode == "dark" else "kyberna_light"
+
+    if tornado_df.empty:
+        fig = go.Figure()
+        fig.update_layout(template=template_name, title=None, height=260)
+        return fig
+
+    df = tornado_df.sort_values("swing_brl", ascending=True).reset_index(drop=True)
+    adv_labels = df["adverse_label"].tolist() if "adverse_label" in df.columns else ["Adverso"] * len(df)
+    fav_labels = (
+        df["favorable_label"].tolist() if "favorable_label" in df.columns else ["Favorável"] * len(df)
+    )
+
+    fig = go.Figure()
+    fig.add_trace(
+        go.Bar(
+            y=df["driver"],
+            x=df["low_delta_brl"],
+            customdata=adv_labels,
+            orientation="h",
+            name="Cenário Adverso",
+            marker_color=tokens["negative"],
+            hovertemplate="<b>%{y}</b><br>Cenário Adverso (%{customdata}): %{x:+,.0f} R$<extra></extra>",
+        )
+    )
+    fig.add_trace(
+        go.Bar(
+            y=df["driver"],
+            x=df["high_delta_brl"],
+            customdata=fav_labels,
+            orientation="h",
+            name="Cenário Favorável",
+            marker_color=tokens["positive"],
+            hovertemplate="<b>%{y}</b><br>Cenário Favorável (%{customdata}): %{x:+,.0f} R$<extra></extra>",
+        )
+    )
+
+    fig.update_layout(
+        template=template_name,
+        title=None,
+        height=260,
+        barmode="relative",
+        margin={"l": 16, "r": 12, "t": 16, "b": 16},
+        legend={"orientation": "h", "yanchor": "bottom", "y": 1.02, "xanchor": "right", "x": 1.0},
+        xaxis={"title": {"text": "Impacto na Margem (R$)", "standoff": 8}, "automargin": True},
+        yaxis={"title": None, "automargin": True},
+    )
+    fig.add_vline(x=0.0, line_width=1.2, line_dash="solid", line_color=tokens["chart_zero_line"])
+    return fig
