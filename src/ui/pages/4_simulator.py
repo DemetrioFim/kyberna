@@ -243,7 +243,7 @@ def _render_tab_risk_opportunities(
         section_header(
             "Segmentação RFM & LTV da Carteira",
             "Distribuição dos clientes ponderada por Margem de Contribuição e rentabilidade",
-            help_text="Treemap agrupado nos 9 segmentos RFM B2B priorizando lucro líquido.",
+            help_text="Treemap agrupado nos 9 segmentos RFM B2B priorizando margem de contribuição.",
         )
         st.plotly_chart(
             rfm_treemap(comm_dto.rfm_summary_df, theme_mode=theme_mode),

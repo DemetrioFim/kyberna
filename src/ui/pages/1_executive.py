@@ -10,6 +10,7 @@ from src.ui.cache import (
     cached_temperance_dashboard,
 )
 from src.ui.components.charts import family_margin_chart
+from src.ui.components.export_bar import render_compact_csv_export
 from src.ui.components.inventory_charts import abc_xyz_heatmap
 from src.ui.components.prescription import (
     render_cockpit_header,
@@ -34,7 +35,7 @@ from src.ui.components.temperance_inventory_section import (
     render_sku_forecast_fragment,
     render_stockout_risk_table,
 )
-from src.ui.formatting import format_brl, format_int
+from src.ui.formatting import format_brl
 from src.ui.state import AppState, get_app_state
 
 
@@ -61,15 +62,6 @@ def _render_tab_portfolio(
             use_container_width=True,
             theme=None,
         )
-        st.markdown(
-            "<div style='font-size:0.72rem; color:var(--kyb-text-muted); line-height:1.35; "
-            "margin-top:-0.35rem; padding:0.2rem 0.45rem; background:var(--kyb-card-bg); "
-            "border-radius:4px; border:1px solid var(--kyb-border);'>"
-            "<strong>Legenda:</strong> <b>MC = Margem de Contribuição</b> (mais escuro = maior % da MC) "
-            "&nbsp;|&nbsp; <b>ABC:</b> A=80% · B=15% · C=5% &nbsp;|&nbsp; "
-            "<b>XYZ (Giro):</b> X=constante · Y=sazonal · Z=intermitente</div>",
-            unsafe_allow_html=True,
-        )
     with col_r:
         section_header(
             "Margem de Contribuição por Família",
@@ -84,8 +76,19 @@ def _render_tab_portfolio(
 
     col_bl, col_br = st.columns([1.35, 1.0])
     with col_bl:
-        section_header("Auditoria de Portfólio (SKUs)", "Desempenho detalhado por SKU")
-        render_sku_portfolio_table(exec_dto)
+        c_ph, c_pf = st.columns([1.85, 1.0], vertical_alignment="center")
+        with c_ph:
+            section_header("Auditoria de Portfólio (SKUs)", "Desempenho detalhado por SKU")
+        with c_pf:
+            cell_filter = str(
+                st.selectbox(
+                    "Célula ABC/XYZ",
+                    options=["Todas", "AX", "AY", "AZ", "BX", "BY", "BZ", "CX", "CY", "CZ"],
+                    key="prudence_abc_xyz_filter",
+                    label_visibility="collapsed",
+                )
+            )
+        render_sku_portfolio_table(exec_dto, cell_filter=cell_filter)
     with col_br:
         section_header("Diretriz de Mix & Sortimento", "Racionalização da cauda longa CZ")
         render_prescription_box(
@@ -139,9 +142,9 @@ def _render_tab_inventory(
         render_locked_inventory_table(temp_dto, inv_dto=inv_dto)
     with col_br:
         section_header(
-            "Ordem de Reposição (Ruptura Iminente)",
-            "Itens abaixo do Ponto de Pedido com caixas master sugeridas",
-            help_text="Prioridade imediata de compra/produção para evitar perda de faturamento.",
+            "Ordem de Reposição (Curva A em Ruptura)",
+            "Itens essenciais Curva A abaixo do Ponto de Pedido com caixas sugeridas",
+            help_text="Foco emergencial nos itens Curva A; o plano completo A/B/C fica na Aba 3 (PCP).",
         )
         render_stockout_risk_table(temp_dto, inv_dto=inv_dto)
 
@@ -167,18 +170,6 @@ def _render_tab_pcp(
             "Balanço físico S&OP entre saldo em armazém e saída projetada nos próximos 30 dias",
             help_text="Evidencia famílias onde a demanda prevista ultrapassa ou pressiona o estoque atual.",
         )
-        tot_stock_u = (
-            int(inv_dto.family_supply_df["stock_units"].sum()) if not inv_dto.family_supply_df.empty else 0
-        )
-        tot_fc_u = (
-            int(inv_dto.family_supply_df["forecast_30d_units"].sum())
-            if not inv_dto.family_supply_df.empty
-            else 0
-        )
-        st.caption(
-            f"Balanço S&OP: Estoque Atual **{format_int(tot_stock_u)} un** vs. "
-            f"Demanda 30d Prevista **{format_int(tot_fc_u)} un**"
-        )
         st.plotly_chart(
             sop_demand_vs_stock_chart(inv_dto.family_supply_df, theme_mode=state.theme_mode),
             use_container_width=True,
@@ -187,11 +178,21 @@ def _render_tab_pcp(
 
     col_bl, col_br = st.columns([1.05, 1.0])
     with col_bl:
-        section_header(
-            "Plano de Necessidade de Compra/Produção (por SKU)",
-            "Agenda PCP priorizada por caixas master sugeridas e receita protegida",
-            help_text="Lista de trabalho para compras e PCP considerando ROP, cobertura e demanda 30d.",
-        )
+        c_pcp_h, c_pcp_exp = st.columns([2.0, 1.0], vertical_alignment="center")
+        with c_pcp_h:
+            section_header(
+                "Plano de Necessidade de Compra/Produção (por SKU)",
+                "Agenda PCP priorizada por caixas master sugeridas e receita protegida",
+                help_text="Lista de trabalho para compras e PCP considerando ROP, cobertura e demanda 30d.",
+            )
+        with c_pcp_exp:
+            render_compact_csv_export(
+                inv_dto.pcp_plan_df,
+                label="Exportar PCP (.csv)",
+                file_name=f"plano_pcp_{state.scenario_id}.csv",
+                key="pcp_export_csv_btn",
+                help_text="Exporta o plano completo de compra/produção (A/B/C) em CSV para Excel BR.",
+            )
         render_pcp_plan_table(inv_dto)
     with col_br:
         section_header(

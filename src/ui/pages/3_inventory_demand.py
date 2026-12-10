@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-from collections.abc import Sequence
-
 import plotly.graph_objects as go
 import streamlit as st
 
@@ -11,16 +9,15 @@ from src.services.temperance_actions import build_priority_actions_360
 from src.ui.cache import (
     cached_commercial_dashboard,
     cached_executive_dashboard,
-    cached_family_elasticity,
     cached_fortitude_dashboard,
     cached_inventory_dashboard,
     cached_pricing_dashboard,
     cached_temperance_dashboard,
 )
+from src.ui.components.executive_charts import recovery_by_virtue_chart
 from src.ui.components.inventory_charts import erosion_breakdown_chart
 from src.ui.components.justice_sections import render_champions_vampires_section
 from src.ui.components.prescription import render_cockpit_header, section_header
-from src.ui.components.simulator_charts import elasticity_family_chart
 from src.ui.components.simulator_section import render_what_if_quick_fragment
 from src.ui.components.temperance_sections import (
     render_champions_vampires_kpis,
@@ -34,24 +31,17 @@ from src.ui.state import get_app_state
 def _get_static_temperance_figures(
     temp_dto: TemperancePageDTO,
     cache_key: tuple[object, ...],
-    scenario_id: str,
     theme_mode: str,
-    families: Sequence[str] = (),
-) -> tuple[go.Figure, go.Figure]:
-    """Memoiza os gráficos estáticos de Temperança para manter sliders < 300 ms."""
-    cached = st.session_state.get("_temp_static_figs")
+) -> go.Figure:
+    """Memoiza o gráfico de Erosão de Temperança para manter sliders < 300 ms."""
+    cached = st.session_state.get("_temp_static_erosion")
     if isinstance(cached, tuple) and len(cached) == 2 and cached[0] == cache_key:
-        figs: tuple[go.Figure, go.Figure] = cached[1]
-        return figs
+        fig_cached: go.Figure = cached[1]
+        return fig_cached
 
     fig_erosion = erosion_breakdown_chart(temp_dto.kpis, theme_mode=theme_mode)
-    elasticity_df = cached_family_elasticity(scenario_id)  # type: ignore[arg-type]
-    if families and not elasticity_df.empty and "family" in elasticity_df.columns:
-        elasticity_df = elasticity_df[elasticity_df["family"].isin(families)].copy()
-    fig_elasticity = elasticity_family_chart(elasticity_df, theme_mode=theme_mode)
-    figs = (fig_erosion, fig_elasticity)
-    st.session_state["_temp_static_figs"] = (cache_key, figs)
-    return figs
+    st.session_state["_temp_static_erosion"] = (cache_key, fig_erosion)
+    return fig_erosion
 
 
 def render_page() -> None:
@@ -151,12 +141,10 @@ def render_page() -> None:
         state.custom_end_date,
         theme_mode,
     )
-    fig_erosion, fig_elasticity = _get_static_temperance_figures(
+    fig_erosion = _get_static_temperance_figures(
         temp_dto,
         fig_cache_key,
-        state.scenario_id,
         theme_mode,
-        families=tuple(state.families),
     )
 
     render_cockpit_header(
@@ -188,36 +176,40 @@ def render_page() -> None:
             or state.period_preset != "all"
         )
         render_temperance_mix_kpis(exec_dto, fort_dto, comm_dto, temp_dto, inv_dto, is_scoped=is_inv_scoped)
+        actions_360_df = build_priority_actions_360(
+            fort_dto=fort_dto,
+            comm_dto=comm_dto,
+            temp_dto=temp_dto,
+            inv_dto=inv_dto,
+            pricing_dto=pricing_dto,
+        )
         col_l, col_r = st.columns([1.0, 1.0])
         with col_l:
             section_header(
                 "Erosão Comercial & Operacional por Alavanca",
-                "Decomposição das deduções entre faturamento de tabela e lucro líquido",
+                "Decomposição das deduções entre faturamento de tabela e margem de contribuição",
             )
             st.plotly_chart(fig_erosion, use_container_width=True, theme=None)
         with col_r:
             section_header(
-                "Elasticidade-Preço & Sensibilidade por Família (β)",
-                "Relação histórica entre variação de preço líquido e demanda por linha",
+                "Potencial de Recuperação por Virtude (R$)",
+                "Impacto estimado das 5 alavancas conectadas à Fila Priorizada 360°",
                 help_text=(
-                    "Famílias inelásticas (|β| < 1) permitem recomposição de preço sem queda drástica "
-                    "de volume; use estes coeficientes na aba Simulador What-If."
+                    "Ranking visual em R$ das iniciativas prioritárias entre Prudência, Fortaleza "
+                    "e Justiça detalhadas na tabela abaixo."
                 ),
             )
-            st.plotly_chart(fig_elasticity, use_container_width=True, theme=None)
+            st.plotly_chart(
+                recovery_by_virtue_chart(actions_360_df, theme_mode=theme_mode),
+                use_container_width=True,
+                theme=None,
+            )
 
         col_bl, col_br = st.columns([1.25, 1.0])
         with col_bl:
             section_header(
                 "Fila Priorizada de Ações 360°",
                 "Alavancas ranqueadas por potencial de recuperação em R$ nas 4 Virtudes",
-            )
-            actions_360_df = build_priority_actions_360(
-                fort_dto=fort_dto,
-                comm_dto=comm_dto,
-                temp_dto=temp_dto,
-                inv_dto=inv_dto,
-                pricing_dto=pricing_dto,
             )
             render_priority_actions_360_table(actions_360_df)
         with col_br:
@@ -249,13 +241,6 @@ def render_page() -> None:
     with tab_cv:
         render_champions_vampires_kpis(exec_dto, temp_dto, scenario_cfg.labels.customer_plural)
         render_champions_vampires_section(exec_dto, scenario_cfg.labels)
-        st.markdown(
-            "<div style='font-size:0.75rem; color:var(--kyb-text-muted); margin-top:0.2rem;'>"
-            "<strong>Diretriz 360°:</strong> revise alçadas de desconto e exigência de lote mínimo "
-            "nas contas <strong>Vampiro</strong> de alta receita para estancar erosão sem perder volume."
-            "</div>",
-            unsafe_allow_html=True,
-        )
 
 
 render_page()

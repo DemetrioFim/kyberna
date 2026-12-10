@@ -187,6 +187,11 @@ def render_stockout_risk_table(
 ) -> None:
     """Renderiza a tabela de semáforo de ruptura com SS/ROP/ordens em caixas master."""
     if inv_dto is not None and not inv_dto.stockout_df.empty:
+        src_stockout = inv_dto.stockout_df
+        if "abc_class" in src_stockout.columns:
+            curve_a = src_stockout[src_stockout["abc_class"].astype(str) == "A"]
+            if not curve_a.empty:
+                src_stockout = curve_a
         cols_pos = [
             "product_name",
             "family",
@@ -198,7 +203,7 @@ def render_stockout_risk_table(
             "protected_revenue_brl",
             "abc_xyz_class",
         ]
-        df_show = inv_dto.stockout_df[cols_pos].copy()
+        df_show = src_stockout[cols_pos].copy()
         df_show.columns = [
             "Produto",
             "Família",

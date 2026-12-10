@@ -316,3 +316,53 @@ def tornado_sensitivity_chart(
     )
     fig.add_vline(x=0.0, line_width=1.2, line_dash="solid", line_color=tokens["chart_zero_line"])
     return fig
+
+
+def recovery_by_virtue_chart(
+    actions_df: pd.DataFrame,
+    *,
+    theme_mode: str = "light",
+) -> go.Figure:
+    """Ranking horizontal do potencial de recuperação em R$ por Virtude (Tela 4 Aba 1)."""
+    tokens = get_theme_tokens(theme_mode)
+    template_name = "kyberna_dark" if theme_mode == "dark" else "kyberna_light"
+    if actions_df.empty:
+        fig = go.Figure()
+        fig.update_layout(template=template_name, title=None, height=245)
+        return fig
+
+    df = actions_df.sort_values("recoverable_brl", ascending=True).copy()
+    labels = df["owner_pillar"].astype(str).tolist()
+    values = df["recoverable_brl"].to_numpy(dtype=float)
+    initiatives = df["initiative"].astype(str).tolist()
+    text_labels = [format_brl(v, compact=True) for v in values]
+
+    fig = go.Figure(
+        go.Bar(
+            y=labels,
+            x=values,
+            orientation="h",
+            customdata=initiatives,
+            marker_color=tokens["teal_500"],
+            text=text_labels,
+            textposition="outside",
+            cliponaxis=False,
+            hovertemplate="<b>%{y}</b><br>%{customdata}<br>Potencial: R$ %{x:,.0f}<extra></extra>",
+        )
+    )
+    max_val = float(max(values)) if len(values) else 100.0
+    fig.update_layout(
+        template=template_name,
+        title=None,
+        height=245,
+        margin={"l": 16, "r": 58, "t": 12, "b": 16},
+        xaxis={
+            "title": {"text": "Potencial Estimado de Recuperação (R$)", "standoff": 8},
+            "tickprefix": "R$ ",
+            "tickformat": ",.0f",
+            "range": [0, max(max_val * 1.24, 1.0)],
+            "automargin": True,
+        },
+        yaxis={"title": None, "automargin": True},
+    )
+    return fig

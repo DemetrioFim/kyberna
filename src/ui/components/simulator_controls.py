@@ -5,6 +5,7 @@ import pandas as pd
 import streamlit as st
 
 from src.services.dto import SimulationResult
+from src.ui.components.export_bar import render_compact_csv_export
 from src.ui.components.kpi_card import KpiAccent, render_kpi_card
 from src.ui.formatting import format_brl, format_pct
 
@@ -289,10 +290,18 @@ def render_scenario_comparator(
             st.session_state.saved_simulations = []
 
     if st.session_state.saved_simulations:
+        saved_df = pd.DataFrame(st.session_state.saved_simulations)
         st.dataframe(
-            pd.DataFrame(st.session_state.saved_simulations),
+            saved_df,
             column_config={"Cenário": st.column_config.TextColumn("Cenário", width="medium")},
             use_container_width=True,
             hide_index=True,
-            height=120,
+            height=115,
+        )
+        render_compact_csv_export(
+            saved_df,
+            label="Exportar Cenários (.csv)",
+            file_name="cenarios_what_if.csv",
+            key="sim_export_csv_btn",
+            help_text="Exporta os cenários salvos do Simulador What-If em CSV para Excel BR.",
         )

@@ -12,6 +12,7 @@ from src.ui.components.clearance_charts import (
     clearance_curve_chart,
     clearance_waterfall_chart,
 )
+from src.ui.components.export_bar import render_compact_csv_export
 from src.ui.components.kpi_card import KpiAccent, render_kpi_card
 from src.ui.components.prescription import section_header
 from src.ui.components.simulator_controls import resolve_active_beta
@@ -86,11 +87,19 @@ def _render_clearance_comparator(res: ClearanceResult) -> None:
             saved = []
 
     if saved:
+        saved_df = pd.DataFrame(saved)
         st.dataframe(
-            pd.DataFrame(saved),
+            saved_df,
             hide_index=True,
             use_container_width=True,
             height=min(125, 38 + 30 * len(saved)),
+        )
+        render_compact_csv_export(
+            saved_df,
+            label="Exportar Estratégias de Queima (.csv)",
+            file_name="estrategias_queima_estoque.csv",
+            key="sim_clear_export_csv_btn",
+            help_text="Exporta as estratégias de queima salvas em CSV para Excel BR.",
         )
     else:
         st.caption(

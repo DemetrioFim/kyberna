@@ -247,13 +247,22 @@ def render_admin_pcp_kpis(inv_dto: InventoryPageDTO) -> None:
         )
 
 
-def render_sku_portfolio_table(exec_dto: ExecutivePageDTO) -> None:
+def render_sku_portfolio_table(
+    exec_dto: ExecutivePageDTO,
+    *,
+    cell_filter: str = "Todas",
+) -> None:
     """Renderiza a tabela operacional de Portfólio de SKUs sem corte horizontal."""
     if exec_dto.abc_xyz_skus_df.empty:
         st.info("Nenhum SKU disponível para a seleção atual.")
         return
 
     df_src = exec_dto.abc_xyz_skus_df.copy()
+    if cell_filter != "Todas" and "abc_xyz_class" in df_src.columns:
+        df_src = df_src[df_src["abc_xyz_class"].astype(str) == cell_filter].copy()
+        if df_src.empty:
+            st.info(f"Nenhum SKU na célula {cell_filter} para o recorte atual.")
+            return
     if "policy" in df_src.columns:
         df_src["policy_short"] = df_src["policy"].astype(str).str.split("/", n=1).str[0].str.strip()
     cols_src = [

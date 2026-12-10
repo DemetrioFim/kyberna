@@ -73,3 +73,7 @@ def test_executive_page_supply_boundaries_and_no_commercial_leak() -> None:
     assert "WhatsApp" not in all_markdown
     assert "Elasticidade-Preço" not in all_markdown
     assert len(at.get("plotly_chart")) >= 6
+    assert any(sb.key == "prudence_abc_xyz_filter" for sb in at.selectbox)
+    abc_sb = next(sb for sb in at.selectbox if sb.key == "prudence_abc_xyz_filter")
+    abc_sb.set_value("CZ").run()
+    assert not at.exception

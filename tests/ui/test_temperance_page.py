@@ -30,7 +30,7 @@ def test_temperance_page_full_render() -> None:
     assert "[Comercial] Risco vs. Mix" in all_markdown
     assert "[Admin] Capital Travado" in all_markdown
     assert "[Síntese] Ganho Recuperável" in all_markdown
-    assert "Elasticidade-Preço & Sensibilidade por Família" in all_markdown
+    assert "Potencial de Recuperação por Virtude (R$)" in all_markdown
     assert "Fila Priorizada de Ações 360°" in all_markdown
     assert "Veredito Integrado de Temperança" in all_markdown
     assert "Auditoria Cruzada de Alçadas por Representante" not in all_markdown

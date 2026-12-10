@@ -122,6 +122,7 @@ def test_simulator_clearance_mode_and_optimal_button() -> None:
     save_btn.click().run()
     assert not at.exception
     assert len(at.session_state.saved_clearance_simulations) == 1
+    assert any(dl.key == "sim_clear_export_csv_btn" for dl in at.download_button)
 
     clear_btn = next(b for b in at.button if b.key == "sim_clear_clear_btn")
     clear_btn.click().run()

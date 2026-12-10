@@ -362,3 +362,31 @@ def test_profit_curve_chart_renders_price_band_vrect() -> None:
     fig_bridge = simulation_impact_waterfall_chart(res.impact_bridge_df, theme_mode="dark")
     assert len(fig_bridge.data) == 1
     assert fig_bridge.data[0].type == "waterfall"
+
+
+def test_recovery_by_virtue_chart_light_dark_and_empty() -> None:
+    """Valida gráfico horizontal Potencial de Recuperação por Virtude em Light/Dark Mode e vazio."""
+    from src.ui.components.executive_charts import recovery_by_virtue_chart
+
+    actions_df = pd.DataFrame(
+        [
+            {
+                "owner_pillar": "1. Prudência · Estoque",
+                "initiative": "Reposição A",
+                "recoverable_brl": 120000.0,
+            },
+            {
+                "owner_pillar": "3. Justiça · Precificação",
+                "initiative": "Banda P25",
+                "recoverable_brl": 250000.0,
+            },
+        ]
+    )
+    for mode in ("light", "dark"):
+        fig = recovery_by_virtue_chart(actions_df, theme_mode=mode)
+        assert len(fig.data) == 1
+        assert fig.data[0].type == "bar"
+        assert fig.data[0].orientation == "h"
+
+    fig_empty = recovery_by_virtue_chart(pd.DataFrame(), theme_mode="light")
+    assert len(fig_empty.data) == 0

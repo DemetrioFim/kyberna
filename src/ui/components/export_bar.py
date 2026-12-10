@@ -79,3 +79,32 @@ def render_commercial_export_bar(
             disabled=not has_data,
             help="Exporta CSV com separador ';' e BOM UTF-8 para abertura imediata no Excel BR.",
         )
+
+
+@st.cache_data(ttl=300, show_spinner=False)
+def _cached_csv_bytes(df: pd.DataFrame) -> bytes:
+    """Serializa DataFrame em CSV com BOM UTF-8 para abertura direta no Excel BR."""
+    return dataframe_to_csv_bom(df)
+
+
+def render_compact_csv_export(
+    df: pd.DataFrame,
+    *,
+    label: str,
+    file_name: str,
+    key: str,
+    help_text: str = "Exporta a tabela atual em CSV (separador ';' e acentuação UTF-8).",
+) -> None:
+    """Botão compacto de exportação CSV reutilizável no cabeçalho de tabelas acionáveis."""
+    has_data = not df.empty
+    csv_bytes = _cached_csv_bytes(df) if has_data else b""
+    st.download_button(
+        label=label,
+        data=csv_bytes,
+        file_name=file_name,
+        mime="text/csv",
+        key=key,
+        use_container_width=True,
+        disabled=not has_data,
+        help=help_text,
+    )

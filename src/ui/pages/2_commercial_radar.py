@@ -13,6 +13,7 @@ from src.ui.cache import (
 )
 from src.ui.components.charts import dual_trend, waterfall_margin
 from src.ui.components.executive_charts import pvm_bridge_chart
+from src.ui.components.export_bar import render_compact_csv_export
 from src.ui.components.fortitude_charts import (
     build_breakeven_curve_chart,
     build_cycle_comparison_chart,
@@ -187,10 +188,20 @@ def _render_tab_pricing(
 
     col_bl, col_br = st.columns([1.2, 1.0])
     with col_bl:
-        section_header(
-            "SKUs Abaixo da Faixa Ideal",
-            "Produtos com maior vazamento financeiro abaixo do piso contextual P25",
-        )
+        c_pr_h, c_pr_exp = st.columns([1.85, 1.0], vertical_alignment="center")
+        with c_pr_h:
+            section_header(
+                "SKUs Abaixo da Faixa Ideal",
+                "Produtos com maior vazamento financeiro abaixo do piso contextual P25",
+            )
+        with c_pr_exp:
+            render_compact_csv_export(
+                pricing_dto.deviations_df,
+                label="Exportar SKUs (.csv)",
+                file_name=f"subprecificacao_{state.scenario_id}.csv",
+                key="pricing_export_csv_btn",
+                help_text="Exporta a lista de SKUs abaixo da banda ideal em CSV para Excel BR.",
+            )
         render_pricing_deviations_table(pricing_dto)
     with col_br:
         section_header(
